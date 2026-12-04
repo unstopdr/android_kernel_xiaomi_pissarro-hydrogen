@@ -79,6 +79,33 @@ config EVENT_TRACING
 config GPU_TRACEPOINTS
 	bool
 
+config TRACE_GPU_POWER
+	bool "GPU power tracepoints"
+	depends on TRACEPOINTS
+	default n
+	help
+	  Enable the generic GPU power tracepoints (frequency, work period)
+	  that Android userspace (gpuservice / perfetto) consumes.
+
+config TRACE_POWER_GPU_FREQUENCY
+	bool "power/gpu_frequency tracepoint"
+	depends on TRACEPOINTS
+	default n
+	help
+	  Create the power/gpu_frequency tracepoint in the kernel instead of
+	  letting the GPU driver provide its own private copy. Required by the
+	  Mali kbase driver, which selects
+	  <trace/events/power_gpu_frequency.h> when this option is set.
+
+config TRACE_POWER_GPU_WORK_PERIOD
+	bool "power/gpu_work_period tracepoint"
+	depends on TRACEPOINTS
+	default n
+	help
+	  Create the power/gpu_work_period tracepoint, reporting the time a
+	  GPU spent doing work in each work period. Used by Android's
+	  gpuservice for per-UID GPU work accounting.
+
 config CONTEXT_SWITCH_TRACER
 	bool
 

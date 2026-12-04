@@ -499,6 +499,21 @@ config ARM64_ERRATUM_1742098
 
 	  If unsure, say Y.
 
+config ARM64_ERRATUM_4118414
+	bool "Cortex-A76/A76AE: 4118414: Completion of affected memory accesses might not be guaranteed by completion of a TLBI"
+	default y
+	help
+	  This option adds a workaround for ARM Cortex-A76 and Cortex-A76AE
+	  erratum 4118414.
+
+	  Affected Cortex-A76/A76AE cores (r0p0 to r3p1) might not guarantee
+	  completion of memory accesses affected by a broadcast TLBI
+	  invalidation when the DSB that follows the TLBI completes. The
+	  workaround repeats the TLBI operation followed by a DSB, so that
+	  the TLBI is guaranteed to have completed before the DSB returns.
+
+	  If unsure, say Y.
+
 config CAVIUM_ERRATUM_22375
 	bool "Cavium erratum 22375, 24313"
 	default y

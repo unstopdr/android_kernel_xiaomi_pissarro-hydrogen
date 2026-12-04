@@ -463,6 +463,17 @@ ssize_t mi_dsi_panel_enable_gir(struct mtk_dsi *dsi, char *buf)
 	} else {
 		panel_ext->funcs->panel_set_gir_on(dsi->panel);
 	}
+	/* v3.0: track GIR state and switch CRC to sRGB when GIR is enabled */
+	mutex_lock(&dsi->dsi_lock);
+	dsi->mi_cfg.gir_state = GIR_ON;
+	dsi->mi_cfg.feature_val[DISP_FEATURE_GIR] = GIR_ON;
+	if (panel_ext->funcs->panel_set_crc_srgb) {
+		pr_info("%s GIR on -> CRC srgb\n", __func__);
+		panel_ext->funcs->panel_set_crc_srgb(dsi->panel);
+		dsi->mi_cfg.crc_state = CRC_SRGB;
+		dsi->mi_cfg.feature_val[DISP_FEATURE_CRC] = CRC_SRGB;
+	}
+	mutex_unlock(&dsi->dsi_lock);
 	return 0;
 }
 
@@ -482,6 +493,17 @@ ssize_t mi_dsi_panel_disable_gir(struct mtk_dsi *dsi, char *buf)
 	} else {
 		panel_ext->funcs->panel_set_gir_off(dsi->panel);
 	}
+	/* v3.0: track GIR state and restore P3 CRC when GIR is disabled */
+	mutex_lock(&dsi->dsi_lock);
+	dsi->mi_cfg.gir_state = GIR_OFF;
+	dsi->mi_cfg.feature_val[DISP_FEATURE_GIR] = GIR_OFF;
+	if (panel_ext->funcs->panel_set_crc_p3) {
+		pr_info("%s GIR off -> CRC p3\n", __func__);
+		panel_ext->funcs->panel_set_crc_p3(dsi->panel);
+		dsi->mi_cfg.crc_state = CRC_P3;
+		dsi->mi_cfg.feature_val[DISP_FEATURE_CRC] = CRC_P3;
+	}
+	mutex_unlock(&dsi->dsi_lock);
 	return 0;
 }
 
@@ -1325,6 +1347,16 @@ int mi_dsi_panel_set_doze_brightness(struct mtk_dsi *dsi,
 
 	mutex_lock(&dsi->dsi_lock);
 
+	/* v3.0: record the dbv level used for each AOD (doze) brightness
+	 * tier, so that they can be tuned independently from the normal
+	 * backlight curve and re-applied when entering/leaving AOD. */
+	if (is_support_doze_brightness(doze_brightness)) {
+		if (DOZE_BRIGHTNESS_HBM == doze_brightness)
+			dsi->mi_cfg.doze_hbm_dbv_level = dsi->mi_cfg.last_bl_level;
+		else if (DOZE_BRIGHTNESS_LBM == doze_brightness)
+			dsi->mi_cfg.doze_lbm_dbv_level = dsi->mi_cfg.last_bl_level;
+	}
+
 	if (!(panel_ext && panel_ext->funcs && panel_ext->funcs->set_doze_brightness)) {
 		pr_info("%s set_doze_brightness func not defined", __func__);
 		ret = 0;
@@ -2051,6 +2083,13 @@ int mi_dsi_panel_set_disp_param(struct mtk_dsi *dsi, struct disp_feature_ctl *ct
 		}
 		mi_cfg->crc_state = ctl->feature_val;
 		mi_cfg->feature_val[DISP_FEATURE_CRC] = ctl->feature_val;
+		/* v3.0: sRGB CRC implies GIR off (native gamut), P3 CRC implies
+		 * GIR on; keep gir_state in sync with the CRC gamut selection. */
+		if (ctl->feature_val == CRC_SRGB)
+			mi_cfg->gir_state = GIR_OFF;
+		else if (ctl->feature_val == CRC_P3 || ctl->feature_val == CRC_P3_D65
+			|| ctl->feature_val == CRC_P3_FLAT)
+			mi_cfg->gir_state = GIR_ON;
 		DISP_INFO(" CRC: end mi_cfg->crc_state = %d\n", mi_cfg->crc_state);
 		break;
 	case DISP_FEATURE_GIR:
@@ -2080,6 +2119,25 @@ int mi_dsi_panel_set_disp_param(struct mtk_dsi *dsi, struct disp_feature_ctl *ct
 			break;
 		}
 		mi_cfg->gir_state = ctl->feature_val;
+		mi_cfg->feature_val[DISP_FEATURE_GIR] = ctl->feature_val;
+		/* v3.0: when GIR (gamut expansion) is switched on, force the CRC
+		 * pattern to sRGB so the panel reports the matching CRC; when it
+		 * is switched off, restore the P3 CRC. */
+		if (ctl->feature_val == GIR_ON) {
+			if (panel_ext->funcs->panel_set_crc_srgb) {
+				pr_info("GIR on -> CRC srgb");
+				panel_ext->funcs->panel_set_crc_srgb(dsi->panel);
+				mi_cfg->crc_state = CRC_SRGB;
+				mi_cfg->feature_val[DISP_FEATURE_CRC] = CRC_SRGB;
+			}
+		} else if (ctl->feature_val == GIR_OFF) {
+			if (panel_ext->funcs->panel_set_crc_p3) {
+				pr_info("GIR off -> CRC p3");
+				panel_ext->funcs->panel_set_crc_p3(dsi->panel);
+				mi_cfg->crc_state = CRC_P3;
+				mi_cfg->feature_val[DISP_FEATURE_CRC] = CRC_P3;
+			}
+		}
 		break;
 	case DISP_FEATURE_FP_STATUS:
 		DISP_INFO("DISP_FEATURE_FP_STATUS=%d\n", ctl->feature_val);

@@ -716,6 +716,14 @@ const struct arm64_cpu_capabilities arm64_errata[] = {
 		ERRATA_MIDR_REV(MIDR_QCOM_FALKOR_V1, 0, 0),
 	},
 #endif
+#ifdef CONFIG_ARM64_ERRATUM_4118414
+	{
+	/* Cortex-A76 r0p0 to r3p1 */
+		.desc = "ARM erratum 4118414",
+		.capability = ARM64_WORKAROUND_REPEAT_TLBI,
+		ERRATA_MIDR_RANGE(MIDR_CORTEX_A76, 0, 0, 3, 1),
+	},
+#endif
 #ifdef CONFIG_ARM64_ERRATUM_858921
 	{
 	/* Cortex-A73 all versions */

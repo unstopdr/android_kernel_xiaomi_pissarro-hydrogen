@@ -62,6 +62,10 @@
 #define DEFAULT_FOD_OFF_DIMMING_DELAY     170
 #define DEFAULT_FOD_OFF_ENTER_AOD_DELAY   300
 
+/* v3.0: default dbv (0x51) levels used in AOD (doze) HBM / LBM tiers */
+#define DOZE_HBM_DBV_LEVEL_DEFAULT        0x110
+#define DOZE_LBM_DBV_LEVEL_DEFAULT        0x16
+
 enum bkl_dimming_state {
 	STATE_NONE,
 	STATE_DIM_BLOCK,
