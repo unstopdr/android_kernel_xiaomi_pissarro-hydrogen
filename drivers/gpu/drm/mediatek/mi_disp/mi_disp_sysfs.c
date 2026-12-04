@@ -334,6 +334,78 @@ static ssize_t doze_brightness_show(struct device *device,
 	}
 }
 
+#if defined (CONFIG_DRM_PANEL_K16_38_0C_0A_DSC_VDO) || defined (CONFIG_DRM_PANEL_K16_38_0E_0B_DSC_VDO)
+static ssize_t doze_hbm_dbv_level_store(struct device *device,
+			   struct device_attribute *attr,
+			   const char *buf, size_t count)
+{
+	struct disp_display *dd_ptr = to_disp_display(device);
+	struct mtk_dsi *dsi = (struct mtk_dsi *)dd_ptr->display;
+	int val;
+	int ret;
+
+	if (dd_ptr->intf_type != MI_INTF_DSI || !dsi)
+		return -EINVAL;
+	ret = kstrtoint(buf, 0, &val);
+	if (ret)
+		return ret;
+	mutex_lock(&dsi->dsi_lock);
+	dsi->mi_cfg.doze_hbm_dbv_level = val;
+	mutex_unlock(&dsi->dsi_lock);
+	return count;
+}
+
+static ssize_t doze_hbm_dbv_level_show(struct device *device,
+			struct device_attribute *attr, char *buf)
+{
+	struct disp_display *dd_ptr = to_disp_display(device);
+	struct mtk_dsi *dsi = (struct mtk_dsi *)dd_ptr->display;
+	int val = 0;
+
+	if (dd_ptr->intf_type != MI_INTF_DSI || !dsi)
+		return snprintf(buf, PAGE_SIZE, "Unsupported display\n");
+	mutex_lock(&dsi->dsi_lock);
+	val = dsi->mi_cfg.doze_hbm_dbv_level;
+	mutex_unlock(&dsi->dsi_lock);
+	return snprintf(buf, PAGE_SIZE, "%d\n", val);
+}
+
+static ssize_t doze_lbm_dbv_level_store(struct device *device,
+			   struct device_attribute *attr,
+			   const char *buf, size_t count)
+{
+	struct disp_display *dd_ptr = to_disp_display(device);
+	struct mtk_dsi *dsi = (struct mtk_dsi *)dd_ptr->display;
+	int val;
+	int ret;
+
+	if (dd_ptr->intf_type != MI_INTF_DSI || !dsi)
+		return -EINVAL;
+	ret = kstrtoint(buf, 0, &val);
+	if (ret)
+		return ret;
+	mutex_lock(&dsi->dsi_lock);
+	dsi->mi_cfg.doze_lbm_dbv_level = val;
+	mutex_unlock(&dsi->dsi_lock);
+	return count;
+}
+
+static ssize_t doze_lbm_dbv_level_show(struct device *device,
+			struct device_attribute *attr, char *buf)
+{
+	struct disp_display *dd_ptr = to_disp_display(device);
+	struct mtk_dsi *dsi = (struct mtk_dsi *)dd_ptr->display;
+	int val = 0;
+
+	if (dd_ptr->intf_type != MI_INTF_DSI || !dsi)
+		return snprintf(buf, PAGE_SIZE, "Unsupported display\n");
+	mutex_lock(&dsi->dsi_lock);
+	val = dsi->mi_cfg.doze_lbm_dbv_level;
+	mutex_unlock(&dsi->dsi_lock);
+	return snprintf(buf, PAGE_SIZE, "%d\n", val);
+}
+#endif
+
 static ssize_t brightness_clone_show(struct device *device,
 		struct device_attribute *attr, char *buf)
 {
@@ -435,6 +507,10 @@ static DEVICE_ATTR_RO(panel_info);
 static DEVICE_ATTR_RO(wp_info);
 static DEVICE_ATTR_RO(dynamic_fps);
 static DEVICE_ATTR_RW(doze_brightness);
+#if defined (CONFIG_DRM_PANEL_K16_38_0C_0A_DSC_VDO) || defined (CONFIG_DRM_PANEL_K16_38_0E_0B_DSC_VDO)
+static DEVICE_ATTR_RW(doze_hbm_dbv_level);
+static DEVICE_ATTR_RW(doze_lbm_dbv_level);
+#endif
 static DEVICE_ATTR_RW(brightness_clone);
 static DEVICE_ATTR_RW(calib);
 static DEVICE_ATTR_RW(gir);
@@ -452,6 +528,10 @@ static struct attribute *disp_feature_attrs[] = {
 	&dev_attr_wp_info.attr,
 	&dev_attr_dynamic_fps.attr,
 	&dev_attr_doze_brightness.attr,
+#if defined (CONFIG_DRM_PANEL_K16_38_0C_0A_DSC_VDO) || defined (CONFIG_DRM_PANEL_K16_38_0E_0B_DSC_VDO)
+	&dev_attr_doze_hbm_dbv_level.attr,
+	&dev_attr_doze_lbm_dbv_level.attr,
+#endif
 	&dev_attr_brightness_clone.attr,
 	&dev_attr_calib.attr,
 	&dev_attr_gir.attr,

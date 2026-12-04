@@ -160,6 +160,9 @@
 #define A64_NEG(sf, Rd, Rm) A64_SUB(sf, Rd, A64_ZR, Rm)
 /* Rn - Rm; set condition flags */
 #define A64_CMP(sf, Rn, Rm) A64_SUBS(sf, A64_ZR, Rn, Rm)
+/* 32-bit compare helpers for BPF_JMP32 (sf is ignored, always 32-bit) */
+#define A64_CMP32(Rn, Rm) A64_CMP(0, Rn, Rm)
+#define A64_TST32(Rn, Rm) A64_TST(0, Rn, Rm)
 
 /* Data-processing (1 source) */
 #define A64_DATA1(sf, Rd, Rn, type) aarch64_insn_gen_data1(Rd, Rn, \
