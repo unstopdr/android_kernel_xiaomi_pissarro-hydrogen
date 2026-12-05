@@ -999,6 +999,7 @@ static struct mlx5_flow_group *create_flow_group_common(struct mlx5_flow_table *
 	list_add(&fg->node.list, prev_fg);
 
 	rhltable_destroy(&ft->fgs_hash);
+	rhltable_destroy(&ft->fgs_hash);
 	trace_mlx5_fs_add_fg(fg);
 	return fg;
 
