@@ -4130,3 +4130,6 @@ module_exit(ibmvnic_module_exit);
 	if (!crq->msgs)
 		return -EINVAL;
 
+	if (!crq->msgs)
+		return -EINVAL;
+
