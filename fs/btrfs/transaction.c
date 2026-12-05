@@ -798,7 +798,7 @@ out:
 void btrfs_throttle(struct btrfs_fs_info *fs_info)
 {
 	if (!atomic_read(&fs_info->open_ioctl_trans))
-		wait_current_trans(fs_info);
+		wait_current_trans(fs_info, TRANS_START);
 }
 
 static int should_end_transaction(struct btrfs_trans_handle *trans)
