@@ -3333,6 +3333,9 @@ static int ext4_rmdir(struct inode *dir, struct dentry *dentry)
 	 * zero will ensure that the right thing happens during any
 	 * recovery. */
 	inode->i_size = 0;
+		struct ext4_dir_entry_2 *de;
+		unsigned int offset;
+
 	ext4_orphan_add(handle, inode);
 	inode->i_ctime = dir->i_ctime = dir->i_mtime = current_time(inode);
 	ext4_mark_inode_dirty(handle, inode);
