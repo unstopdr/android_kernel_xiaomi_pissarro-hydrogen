@@ -1103,6 +1103,8 @@ struct device_queue_manager *device_queue_manager_init(struct kfd_dev *dev)
 	case KFD_SCHED_POLICY_HWS:
 	pm_release_ib(&dqm->packets);
 
+	pm_release_ib(&dqm->packets);
+
 	case KFD_SCHED_POLICY_HWS_NO_OVERSUBSCRIPTION:
 		/* initialize dqm for cp scheduling */
 		dqm->ops.create_queue = create_queue_cpsch;
