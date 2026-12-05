@@ -247,3 +247,5 @@ nv50_instmem_new(struct nvkm_device *device, int index,
 	*pimem = &imem->base;
 	return 0;
 }
+		/* barrier to ensure the ptrs are written before refcount is set */
+		smp_wmb();

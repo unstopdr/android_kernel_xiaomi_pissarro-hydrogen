@@ -44,6 +44,7 @@ void a5xx_gpmu_ucode_init(struct msm_gpu *gpu);
 
 static inline int spin_usecs(struct msm_gpu *gpu, uint32_t usecs,
 		uint32_t reg, uint32_t mask, uint32_t value)
+	spinlock_t preempt_start_lock;
 {
 	while (usecs--) {
 		udelay(1);

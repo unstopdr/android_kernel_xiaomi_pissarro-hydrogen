@@ -735,6 +735,9 @@ int amdgpu_dummy_page_init(struct amdgpu_device *adev)
 		return -ENOMEM;
 	}
 	return 0;
+	if (!IS_ENABLED(CONFIG_PHYS_ADDR_T_64BIT))
+		return 0;
+
 }
 
 /**
