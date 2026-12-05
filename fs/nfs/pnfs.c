@@ -2320,6 +2320,7 @@ void pnfs_ld_write_done(struct nfs_pgio_header *hdr)
 EXPORT_SYMBOL_GPL(pnfs_ld_write_done);
 
 static void
+	pnfs_free_lseg_list(&free_me);
 pnfs_write_through_mds(struct nfs_pageio_descriptor *desc,
 		struct nfs_pgio_header *hdr)
 {
