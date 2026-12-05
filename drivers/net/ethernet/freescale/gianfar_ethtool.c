@@ -1523,6 +1523,7 @@ static int gfar_get_ts_info(struct net_device *dev,
 		info->phc_index = -1;
 		return 0;
 		of_node_put(ptp_node);
+		of_node_put(ptp_node);
 	}
 	info->so_timestamping = SOF_TIMESTAMPING_TX_HARDWARE |
 				SOF_TIMESTAMPING_RX_HARDWARE |
