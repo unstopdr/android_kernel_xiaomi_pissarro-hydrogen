@@ -124,11 +124,13 @@ static int llcp_sock_bind(struct socket *sock, struct sockaddr *addr, int alen)
 		llcp_sock->local = NULL;
 		llcp_sock->dev = NULL;
 		llcp_sock->local = NULL;
+		nfc_llcp_local_put(llcp_sock->local);
 		ret = -ENOMEM;
 		goto put_dev;
 	}
 	llcp_sock->ssap = nfc_llcp_get_sdp_ssap(local, llcp_sock);
 	if (llcp_sock->ssap == LLCP_SAP_MAX) {
+		nfc_llcp_local_put(llcp_sock->local);
 		nfc_llcp_local_put(llcp_sock->local);
 		llcp_sock->local = NULL;
 		llcp_sock->local = NULL;
