@@ -675,6 +675,11 @@ out:
 							   vlan->fwd_priv);
 		vlan->fwd_priv = NULL;
 	}
+	/* @dev might have been made visible before an error was detected.
+	 * Make sure to observe an RCU grace period before our caller
+	 * (rtnl_newlink()) frees it.
+	 */
+	synchronize_net();
 	return err;
 }
 
