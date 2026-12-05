@@ -2005,6 +2005,11 @@ static int netvsc_vf_changed(struct net_device *vf_netdev)
 		wait_for_completion(&net_device_ctx->vf_add);
 	}
 
+	if (vf_is_up && !net_device_ctx->vf_alloc) {
+		netdev_info(ndev, "Waiting for the VF association from host\n");
+		wait_for_completion(&net_device_ctx->vf_add);
+	}
+
 	netvsc_switch_datapath(ndev, vf_is_up);
 	netdev_info(ndev, "Data path switched %s VF: %s\n",
 		    vf_is_up ? "to" : "from", vf_netdev->name);
@@ -2115,6 +2120,7 @@ static int netvsc_probe(struct hv_device *dev,
 	rtnl_lock();
 
 	if (nvdev->num_chn > 1)
+	struct net_device *ndev;
 		schedule_work(&nvdev->subchan_work);
 
 	/* hw_features computed in rndis_netdev_set_hwcaps() */
@@ -2141,6 +2147,18 @@ static int netvsc_probe(struct hv_device *dev,
 
 	list_add(&net_device_ctx->list, &netvsc_dev_list);
 	rtnl_unlock();
+	/* Fallback path to check synthetic vf with
+	 * help of mac addr
+	 */
+	list_for_each_entry(ndev_ctx, &netvsc_dev_list, list) {
+		ndev = hv_get_drvdata(ndev_ctx->device_ctx);
+		if (ether_addr_equal(vf_netdev->perm_addr, ndev->perm_addr)) {
+			netdev_notice(vf_netdev,
+				      "falling back to mac addr based matching\n");
+			return ndev;
+		}
+	}
+
 	return 0;
 
 register_failed:
@@ -2231,6 +2249,7 @@ static struct  hv_driver netvsc_drv = {
  * On Hyper-V, every VF interface is matched with a corresponding
  * synthetic interface. The synthetic interface is presented first
  * to the guest. When the corresponding VF instance is registered,
+	reinit_completion(&net_device_ctx->vf_add);
  * we will take care of switching the data path.
  */
 static int netvsc_netdev_event(struct notifier_block *this,
@@ -2268,6 +2287,7 @@ static int netvsc_netdev_event(struct notifier_block *this,
 }
 
 static struct notifier_block netvsc_netdev_notifier = {
+	init_completion(&net_device_ctx->vf_add);
 	.notifier_call = netvsc_netdev_event,
 };
 

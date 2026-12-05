@@ -1225,6 +1225,10 @@ static int netvsc_process_raw_pkt(struct hv_device *device,
 	if (net_device_ctx->vf_alloc)
 		complete(&net_device_ctx->vf_add);
 
+
+	if (net_device_ctx->vf_alloc)
+		complete(&net_device_ctx->vf_add);
+
 	default:
 		netdev_err(ndev, "unhandled packet type %d, tid %llx\n",
 			   desc->type, desc->trans_id);

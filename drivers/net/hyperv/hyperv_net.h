@@ -944,6 +944,9 @@ struct rndis_packet {
 	u32 per_pkt_info_offset;
 	u32 per_pkt_info_len;
 	u32 vc_handle;
+
+	/* completion variable to confirm vf association */
+	struct completion vf_add;
 	u32 reserved;
 };
 
