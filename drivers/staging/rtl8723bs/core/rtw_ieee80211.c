@@ -388,6 +388,9 @@ int rtw_generate_ie(struct registry_priv *pregistrypriv)
 
 	/* HT Cap. */
 	if (((pregistrypriv->wireless_mode&WIRELESS_11_5N) || (pregistrypriv->wireless_mode&WIRELESS_11_24N))
+			if (len < 6)
+				goto check_next_ie;
+
 		&& (pregistrypriv->ht_enable == true)) {
 		/* todo: */
 	}
