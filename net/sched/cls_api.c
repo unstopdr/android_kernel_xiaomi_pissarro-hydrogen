@@ -1057,3 +1057,4 @@ static int __init tc_filter_init(void)
 }
 
 subsys_initcall(tc_filter_init);
+		module_put(ops->owner);
