@@ -5568,7 +5568,7 @@ msix_setup_exit:
 static int bnxt_init_inta(struct bnxt *bp)
 {
 	bp->irq_tbl = kcalloc(1, sizeof(struct bnxt_irq), GFP_KERNEL);
-	if (!bp->irq_tbl)
+	if (!bp->irq_tbl || !bp->bnapi)
 		return -ENOMEM;
 
 	bp->total_irqs = 1;
