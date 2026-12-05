@@ -1079,6 +1079,7 @@ static enum lru_status dentry_lru_isolate(struct list_head *item,
 	 * counts, just remove them from the LRU. Otherwise give them
 	 * another pass through the LRU.
 	 */
+locked:
 	if (dentry->d_lockref.count) {
 		d_lru_isolate(lru, dentry);
 		spin_unlock(&dentry->d_lock);
