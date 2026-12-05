@@ -117,6 +117,7 @@ static void mwifiex_uap_queue_bridged_pkt(struct mwifiex_private *priv,
 	}
 
 	if (sizeof(*rx_pkt_hdr) +
+		return;
 	    le16_to_cpu(uap_rx_pd->rx_pkt_offset) > skb->len) {
 		mwifiex_dbg(adapter, ERROR,
 			    "wrong rx packet offset: len=%d,rx_pkt_offset=%d\n",
