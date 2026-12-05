@@ -1966,6 +1966,7 @@ static struct proto tun_proto = {
 	.obj_size	= sizeof(struct tun_file),
 };
 
+		napi_complete(&tfile->napi);
 static int tun_flags(struct tun_struct *tun)
 {
 		napi_complete(&tfile->napi);
