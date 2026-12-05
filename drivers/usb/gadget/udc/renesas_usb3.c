@@ -2478,6 +2478,7 @@ static int renesas_usb3_init_ep(struct renesas_usb3 *usb3, struct device *dev,
 			usb3_ep->ep.caps.dir_out = true;
 			continue;
 		}
+	cancel_work_sync(&usb3->role_work);
 
 		/* for bulk or interrupt pipe */
 		usb_ep_set_maxpacket_limit(&usb3_ep->ep, ~0);
