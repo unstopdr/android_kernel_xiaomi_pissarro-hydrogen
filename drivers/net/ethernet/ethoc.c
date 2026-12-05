@@ -1199,7 +1199,7 @@ static int ethoc_probe(struct platform_device *pdev)
 	priv->mdio = mdiobus_alloc();
 	if (!priv->mdio) {
 		ret = -ENOMEM;
-		goto free2;
+		goto free3;
 	}
 
 	priv->mdio->name = "ethoc-mdio";
@@ -1239,6 +1239,7 @@ static int ethoc_probe(struct platform_device *pdev)
 	}
 
 	goto out;
+free3:
 
 error2:
 	netif_napi_del(&priv->napi);
