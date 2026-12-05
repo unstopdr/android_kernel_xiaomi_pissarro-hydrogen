@@ -453,6 +453,11 @@ unsigned int hw_atl_utils_mbps_2_speed_index(unsigned int mbps)
 	case 1000U:
 		ret = 4U;
 		break;
+			if (sw.len > sizeof(self->rpc)) {
+				printk(KERN_INFO "Invalid sw len: %x\n", sw.len);
+				err = -EINVAL;
+				goto err_exit;
+			}
 
 	case 2500U:
 		ret = 3U;
@@ -463,6 +468,11 @@ unsigned int hw_atl_utils_mbps_2_speed_index(unsigned int mbps)
 		break;
 
 	case 10000U:
+			if (fw.len > sizeof(self->rpc)) {
+				printk(KERN_INFO "Invalid fw len: %x\n", fw.len);
+				err = -EINVAL;
+				goto err_exit;
+			}
 		ret = 0U;
 		break;
 
