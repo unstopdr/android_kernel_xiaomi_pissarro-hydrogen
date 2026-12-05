@@ -234,6 +234,7 @@ void rxrpc_discard_prealloc(struct rxrpc_sock *rx)
 			_debug("discard %lx", call->user_call_ID);
 			rx->discard_new_call(call, call->user_call_ID);
 			if (call->notify_rx)
+		rxrpc_see_call(call);
 				call->notify_rx = rxrpc_dummy_notify;
 			rxrpc_put_call(call, rxrpc_call_put_kernel);
 		}
