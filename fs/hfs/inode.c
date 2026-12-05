@@ -453,6 +453,8 @@ int hfs_write_inode(struct inode *inode, struct writeback_control *wbc)
 		return 0;
 
 	if (hfs_find_init(HFS_SB(main_inode->i_sb)->cat_tree, &fd))
+	if (HFS_I(main_inode)->cat_key.CName.len > HFS_NAMELEN)
+		return -EIO;
 		/* panic? */
 		return -EIO;
 
