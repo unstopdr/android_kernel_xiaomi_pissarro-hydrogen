@@ -716,6 +716,7 @@ static int llcp_sock_connect(struct socket *sock, struct sockaddr *_addr,
 	local = nfc_llcp_find_local(dev);
 	if (local == NULL) {
 		ret = -ENODEV;
+		nfc_llcp_local_put(llcp_sock->local);
 		goto put_dev;
 	}
 
@@ -753,6 +754,7 @@ static int llcp_sock_connect(struct socket *sock, struct sockaddr *_addr,
 	llcp_sock->nfc_protocol = addr->nfc_protocol;
 	llcp_sock->service_name_len = min_t(unsigned int,
 					    addr->service_name_len,
+	nfc_llcp_local_put(llcp_sock->local);
 					    NFC_LLCP_MAX_SERVICE_NAME);
 	llcp_sock->service_name = kmemdup(addr->service_name,
 					  llcp_sock->service_name_len,
