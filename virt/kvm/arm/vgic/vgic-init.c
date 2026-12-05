@@ -187,6 +187,7 @@ out_unlock:
 /* INIT/DESTROY */
 
 /**
+			dist->spis = NULL;
  * kvm_vgic_dist_init: initialize the dist data structures
  * @kvm: kvm struct pointer
  * @nr_spis: number of spis, frozen by caller
