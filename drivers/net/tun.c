@@ -593,6 +593,9 @@ static void tun_detach(struct tun_file *tfile, bool clean)
 	rtnl_lock();
 	__tun_detach(tfile, clean);
 	rtnl_unlock();
+
+	if (clean)
+		sock_put(&tfile->sk);
 }
 
 static void tun_detach_all(struct net_device *dev)
@@ -626,7 +629,6 @@ static void tun_detach_all(struct net_device *dev)
 	list_for_each_entry_safe(tfile, tmp, &tun->disabled, next) {
 		tun_enable_queue(tfile);
 		tun_queue_purge(tfile);
-		sock_put(&tfile->sk);
 	}
 	BUG_ON(tun->numdisabled != 0);
 
