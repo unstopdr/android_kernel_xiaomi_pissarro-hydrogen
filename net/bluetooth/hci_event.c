@@ -3641,7 +3641,7 @@ static void hci_inquiry_result_with_rssi_evt(struct hci_dev *hdev,
 
 	BT_DBG("%s num_rsp %d", hdev->name, num_rsp);
 
-	if (!num_rsp)
+	if (!num_rsp || skb->len < num_rsp * sizeof(*info) + 1)
 		return;
 
 	if (hci_dev_test_flag(hdev, HCI_PERIODIC_INQ))
@@ -4402,6 +4402,16 @@ static void hci_phy_link_complete_evt(struct hci_dev *hdev,
 
 	hcon = hci_conn_hash_lookup_handle(hdev, ev->phy_handle);
 	if (!hcon) {
+		hci_dev_unlock(hdev);
+		return;
+	}
+
+	if (!hcon->amp_mgr) {
+		hci_dev_unlock(hdev);
+		return;
+	}
+
+	if (!hcon->amp_mgr) {
 		hci_dev_unlock(hdev);
 		return;
 	}
