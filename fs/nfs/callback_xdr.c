@@ -372,6 +372,8 @@ static __be32 decode_rc_list(struct xdr_stream *xdr,
 		goto out;
 
 	status = htonl(NFS4ERR_RESOURCE);
+		if (unlikely(rc_list->rcl_nrefcalls > xdr->buf->len))
+			goto out;
 	p = read_buf(xdr, sizeof(uint32_t));
 	if (unlikely(p == NULL))
 		goto out;
