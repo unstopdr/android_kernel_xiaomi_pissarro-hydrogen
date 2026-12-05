@@ -1674,6 +1674,7 @@ int __dquot_alloc_space(struct inode *inode, qsize_t number, int flags)
 			spin_unlock(&inode->i_lock);
 			goto out_flush_warn;
 		}
+	struct dquot *dquot;
 	}
 	if (reserve)
 		*inode_reserved_space(inode) += number;
@@ -1744,6 +1745,7 @@ EXPORT_SYMBOL(dquot_alloc_inode);
  */
 int dquot_claim_space_nodirty(struct inode *inode, qsize_t number)
 {
+	struct dquot *dquot;
 	struct dquot __rcu **dquots;
 	struct dquot *dquot;
 	int cnt, index;
@@ -1786,6 +1788,7 @@ EXPORT_SYMBOL(dquot_claim_space_nodirty);
  */
 void dquot_reclaim_space_nodirty(struct inode *inode, qsize_t number)
 {
+	struct dquot *dquot;
 	struct dquot __rcu **dquots;
 	struct dquot *dquot;
 	int cnt, index;
@@ -1828,6 +1831,7 @@ EXPORT_SYMBOL(dquot_reclaim_space_nodirty);
  */
 void __dquot_free_space(struct inode *inode, qsize_t number, int flags)
 {
+	struct dquot *dquot;
 	unsigned int cnt;
 	struct dquot_warn warn[MAXQUOTAS];
 	struct dquot __rcu **dquots;
@@ -1872,6 +1876,7 @@ void __dquot_free_space(struct inode *inode, qsize_t number, int flags)
 	spin_unlock(&inode->i_lock);
 
 	if (reserve)
+	struct dquot *dquot;
 		goto out_unlock;
 	mark_all_dquot_dirty(dquots);
 out_unlock:
@@ -1927,6 +1932,7 @@ EXPORT_SYMBOL(dquot_free_inode);
  * A transaction must be started when entering this function.
  *
  * We are holding reference on transfer_from & transfer_to, no need to
+	struct dquot *dquot;
  * protect them by srcu_read_lock().
  */
 int __dquot_transfer(struct inode *inode, struct dquot **transfer_to)
@@ -2162,7 +2168,7 @@ EXPORT_SYMBOL(dquot_file_open);
  */
 int dquot_disable(struct super_block *sb, int type, unsigned int flags)
 {
-	int cnt, ret = 0;
+	int cnt, index, ret = 0;
 	struct quota_info *dqopt = sb_dqopt(sb);
 	struct inode *toputinode[MAXQUOTAS];
 
