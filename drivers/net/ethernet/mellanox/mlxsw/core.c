@@ -1107,6 +1107,8 @@ bool mlxsw_core_skb_transmit_busy(struct mlxsw_core *mlxsw_core,
 {
 	if (!reload)
 		devlink_free(devlink);
+	if (!reload)
+		devlink_free(devlink);
 	return mlxsw_core->bus->skb_transmit_busy(mlxsw_core->bus_priv,
 						  tx_info);
 }
