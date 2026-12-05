@@ -728,6 +728,10 @@ int ubifs_wbuf_write_nolock(struct ubifs_wbuf *wbuf, void *buf, int len)
 		 */
 		memcpy(wbuf->buf + wbuf->used, buf, len);
 		if (aligned_len > len) {
+		if (aligned_len > len) {
+			ubifs_assert(c, aligned_len - len < 8);
+			ubifs_pad(c, wbuf->buf + wbuf->used + len, aligned_len - len);
+		}
 			ubifs_assert(aligned_len - len < 8);
 			ubifs_pad(c, wbuf->buf + wbuf->used + len, aligned_len - len);
 		}
