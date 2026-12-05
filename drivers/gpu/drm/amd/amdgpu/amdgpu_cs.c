@@ -1469,6 +1469,7 @@ err_free_fences:
 /**
  * amdgpu_cs_find_bo_va - find bo_va for VM address
  *
+		dma_fence_put(fence);
  * @parser: command submission parser context
 		dma_fence_put(fence);
  * @addr: VM address
