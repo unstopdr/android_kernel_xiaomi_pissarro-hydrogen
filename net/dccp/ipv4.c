@@ -555,7 +555,8 @@ out:
 static void dccp_v4_reqsk_destructor(struct request_sock *req)
 {
 	dccp_feat_list_purge(&dccp_rsk(req)->dreq_featneg);
-	kfree_rcu(rcu_dereference_protected(inet_rsk(req)->ireq_opt, 1), rcu);
+	if (rcu_dereference_protected(inet_rsk(req)->ireq_opt, 1))
+		kfree_rcu(rcu_dereference_protected(inet_rsk(req)->ireq_opt, 1), rcu);
 }
 
 void dccp_syn_ack_timeout(const struct request_sock *req)
