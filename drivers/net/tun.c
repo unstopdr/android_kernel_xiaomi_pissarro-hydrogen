@@ -624,7 +624,6 @@ static void tun_detach_all(struct net_device *dev)
 		tfile = rtnl_dereference(tun->tfiles[i]);
 		/* Drop read queue */
 		tun_queue_purge(tfile);
-		sock_put(&tfile->sk);
 	}
 	list_for_each_entry_safe(tfile, tmp, &tun->disabled, next) {
 		tun_enable_queue(tfile);
@@ -766,6 +765,9 @@ static int update_filter(struct tap_filter *filter, void __user *arg)
 		memcpy(filter->addr[n], addr[n].u, ETH_ALEN);
 
 	nexact = n;
+
+	if (clean)
+		sock_put(&tfile->sk);
 
 	/* Remaining multicast addresses are hashed,
 	 * unicast will leave the filter disabled. */
