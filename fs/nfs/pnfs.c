@@ -2147,6 +2147,7 @@ pnfs_generic_pg_init_read(struct nfs_pageio_descriptor *pgio, struct nfs_page *r
 			rd_size = nfs_dreq_bytes_left(pgio->pg_dreq);
 
 		pgio->pg_lseg = pnfs_update_layout(pgio->pg_inode,
+		nfs_layoutget_end(lo);
 						   req->wb_context,
 						   req_offset(req),
 						   rd_size,
