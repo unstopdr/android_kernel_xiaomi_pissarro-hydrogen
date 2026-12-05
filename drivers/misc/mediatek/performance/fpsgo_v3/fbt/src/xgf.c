@@ -1985,16 +1985,24 @@ error:
 static int xgf_enter_est_runtime(int rpid, struct xgf_render *render,
 	unsigned long long *runtime, unsigned long long ts)
 {
-	int ret;
+	/*
+	 * xgf_est_runtime_fp is filled in by an optional out-of-tree module.
+	 * When that module is absent the pointer stays NULL, which is a valid
+	 * configuration, not a defect -- and this is a per-frame hot path
+	 * (fpsgo_notifier_wq -> fpsgo_ctrl2comp_enqueue_end -> here), so the
+	 * original WARN_ON() dumped a full stack trace twice per displayed
+	 * frame.  On this target that flooding alone pushed the system into a
+	 * 79s main-thread stall and got system_server killed by the watchdog.
+	 * Report the missing callback once instead and fall through quietly;
+	 * neither the caller nor this function distinguishes the reason, the
+	 * caller only looks at whether *runtime was written.
+	 */
+	if (!xgf_est_runtime_fp) {
+		WARN_ON_ONCE(!xgf_est_runtime_fp);
+		return -ENOENT;
+	}
 
-	WARN_ON(!xgf_est_runtime_fp);
-
-	if (xgf_est_runtime_fp)
-		ret = xgf_est_runtime_fp(rpid, render, runtime, ts);
-	else
-		ret = -ENOENT;
-
-	return ret;
+	return xgf_est_runtime_fp(rpid, render, runtime, ts);
 }
 
 static void xgf_get_runtime(pid_t tid, u64 *runtime)
