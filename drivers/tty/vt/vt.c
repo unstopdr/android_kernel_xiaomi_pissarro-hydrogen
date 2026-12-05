@@ -1380,6 +1380,7 @@ static void csi_m(struct vc_data *vc)
 		switch (vc->vc_par[i]) {
 		case 0:	/* all attributes off */
 			default_attr(vc);
+		con_free_unimap(vc);
 			break;
 		case 1:
 			vc->vc_intensity = 2;
