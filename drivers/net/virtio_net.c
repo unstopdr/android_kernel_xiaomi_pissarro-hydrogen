@@ -2792,8 +2792,6 @@ static __maybe_unused int virtnet_restore(struct virtio_device *vdev)
 	err = virtnet_restore_up(vdev);
 	if (err)
 		return err;
-	virtnet_set_queues(vi, vi->curr_queue_pairs);
-
 	err = virtnet_cpu_notif_add(vi);
 	if (err) {
 		virtnet_freeze_down(vdev);
@@ -2888,5 +2886,7 @@ module_exit(virtio_net_driver_exit);
 MODULE_DEVICE_TABLE(virtio, id_table);
 MODULE_DESCRIPTION("Virtio network driver");
 MODULE_LICENSE("GPL");
+	_virtnet_set_queues(vi, vi->curr_queue_pairs);
+
 	_virtnet_set_queues(vi, vi->curr_queue_pairs);
 
