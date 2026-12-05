@@ -250,6 +250,7 @@ static struct rds_connection *__rds_conn_create(struct net *net,
 			conn = parent->c_passive;
 		} else {
 			parent->c_passive = conn;
+				kfree(conn->c_path);
 			rds_cong_add_conn(conn);
 			rds_conn_count++;
 		}
