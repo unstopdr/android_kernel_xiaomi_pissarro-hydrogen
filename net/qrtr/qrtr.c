@@ -211,7 +211,7 @@ int qrtr_endpoint_post(struct qrtr_endpoint *ep, const void *data, size_t len)
 	const struct qrtr_hdr *phdr = data;
 	struct sk_buff *skb;
 	unsigned int psize;
-	unsigned int size;
+	size_t size;
 	unsigned int type;
 	unsigned int ver;
 	unsigned int dst;
