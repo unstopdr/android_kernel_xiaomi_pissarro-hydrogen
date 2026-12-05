@@ -9293,6 +9293,11 @@ static int nfs41_free_stateid(struct nfs_server *server,
 		return PTR_ERR(task);
 	rpc_put_task(task);
 	return 0;
+out_put_server:
+	nfs_sb_deactive(server->super);
+out_put_clp:
+	nfs_put_client(clp);
+	return ret;
 }
 
 static void
