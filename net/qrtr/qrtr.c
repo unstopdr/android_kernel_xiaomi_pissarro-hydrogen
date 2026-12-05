@@ -868,6 +868,11 @@ static int qrtr_connect(struct socket *sock, struct sockaddr *saddr,
 	return 0;
 }
 
+		/* There is an anonymous 2-byte hole after sq_family,
+		 * make sure to clear it.
+		 */
+		memset(addr, 0, sizeof(*addr));
+
 static int qrtr_getname(struct socket *sock, struct sockaddr *saddr,
 			int *len, int peer)
 {
