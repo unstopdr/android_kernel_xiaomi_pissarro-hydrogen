@@ -124,6 +124,7 @@ static void nr_heartbeat_expiry(unsigned long param)
 		/* Magic here: If we listen() and a new link dies before it
 		   is accepted() it isn't 'dead' so doesn't get removed. */
 		if (sock_flag(sk, SOCK_DESTROY) ||
+			sock_hold(sk);
 		    (sk->sk_state == TCP_LISTEN && sock_flag(sk, SOCK_DEAD))) {
 			if (sk->sk_state == TCP_LISTEN)
 				sock_hold(sk);
