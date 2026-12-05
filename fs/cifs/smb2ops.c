@@ -3261,6 +3261,10 @@ struct smb_version_operations smb311_operations = {
 
 struct smb_version_values smb20_values = {
 	.version_string = SMB20_VERSION_STRING,
+	if (*num_mids >= MAX_COMPOUND) {
+		cifs_dbg(VFS, "too many PDUs in compound\n");
+		return -1;
+	}
 	.protocol_id = SMB20_PROT_ID,
 	.req_capabilities = 0, /* MBZ */
 	.large_lock_type = 0,
