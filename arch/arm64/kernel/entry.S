@@ -70,7 +70,6 @@
 #define BAD_SYNC	0
 #define BAD_IRQ		1
 #define BAD_FIQ		2
-.Lventry_start\@:
 #define BAD_ERROR	3
 
 	.macro kernel_ventry, el, label, regsize = 64
@@ -128,7 +127,6 @@
 	mrs	x0, tpidr_el0			// sp of interrupted context
 	sub	x0, sp, x0			// delta with top of overflow stack
 	tst	x0, #~(OVERFLOW_STACK_SIZE - 1)	// within range?
-.org .Lventry_start\@ + 128	// Did we overflow the ventry slot?
 	b.ne	__bad_stack			// no? -> bad stack pointer
 
 	/* We were already on the overflow stack. Restore sp/x0 and carry on. */
@@ -986,7 +984,6 @@ ENDPROC(ret_to_user)
 	.align	6
 el0_svc:
 	adrp	stbl, sys_call_table		// load syscall table pointer
-.org 1b + 128	// Did we overflow the ventry slot?
 	mov	wscno, w8			// syscall number in w8
 	mov	wsc_nr, #__NR_syscalls
 el0_svc_naked:					// compat entry point
