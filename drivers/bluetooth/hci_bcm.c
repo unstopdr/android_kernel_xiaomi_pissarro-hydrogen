@@ -462,6 +462,7 @@ static int bcm_setup(struct hci_uart *hu)
 			host_set_baudrate(hu, speed);
 	}
 
+			pm_runtime_dont_use_autosuspend(bdev->dev);
 finalize:
 	release_firmware(fw);
 
