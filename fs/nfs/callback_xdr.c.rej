@@ -1,0 +1,36 @@
+--- fs/nfs/callback_xdr.c
++++ fs/nfs/callback_xdr.c
+@@ -366,13 +357,13 @@ static __be32 decode_rc_list(struct xdr_stream *xdr,
+ 		goto out;
+ 
+ 	status = htonl(NFS4ERR_RESOURCE);
+-	p = read_buf(xdr, sizeof(uint32_t));
++	p = xdr_inline_decode(xdr, sizeof(uint32_t));
+ 	if (unlikely(p == NULL))
+ 		goto out;
+ 
+ 	rc_list->rcl_nrefcalls = ntohl(*p++);
+ 	if (rc_list->rcl_nrefcalls) {
+-		p = read_buf(xdr,
++		p = xdr_inline_decode(xdr,
+ 			     rc_list->rcl_nrefcalls * 2 * sizeof(uint32_t));
+ 		if (unlikely(p == NULL))
+ 			goto out;
+@@ -524,7 +515,7 @@ static __be32 decode_write_response(struct xdr_stream *xdr,
+ 	__be32 *p;
+ 
+ 	/* skip the always zero field */
+-	p = read_buf(xdr, 4);
++	p = xdr_inline_decode(xdr, 4);
+ 	if (unlikely(!p))
+ 		goto out;
+ 	p++;
+@@ -564,7 +555,7 @@ static __be32 decode_offload_args(struct svc_rqst *rqstp,
+ 		return status;
+ 
+ 	/* decode status */
+-	p = read_buf(xdr, 4);
++	p = xdr_inline_decode(xdr, 4);
+ 	if (unlikely(!p))
+ 		goto out;
+ 	args->error = ntohl(*p++);
