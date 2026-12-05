@@ -320,7 +320,6 @@ static int chaoskey_release(struct inode *inode, struct file *file)
 	} else
 		mutex_unlock(&dev->lock);
 
-	usb_dbg(interface, "release success");
 	return 0;
 }
 
