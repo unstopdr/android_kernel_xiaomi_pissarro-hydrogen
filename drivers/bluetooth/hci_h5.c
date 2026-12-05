@@ -257,6 +257,9 @@ static void h5_pkt_cull(struct h5 *h5)
 
 	if (seq != h5->rx_ack)
 		BT_ERR("Controller acked invalid packet");
+	kfree_skb(h5->rx_skb);
+	h5->rx_skb = NULL;
+
 
 	i = 0;
 	skb_queue_walk_safe(&h5->unack, skb, tmp) {
