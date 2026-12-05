@@ -1281,6 +1281,10 @@ static int __init llc2_init(void)
 	llc_add_pack(LLC_DEST_SAP, llc_sap_handler);
 	llc_add_pack(LLC_DEST_CONN, llc_conn_handler);
 out:
+	if (rc) {
+		dev_put(llc->dev);
+		llc->dev = NULL;
+	}
 	return rc;
 out_sysctl:
 	llc_sysctl_exit();
@@ -1310,3 +1314,7 @@ MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Procom 1997, Jay Schullist 2001, Arnaldo C. Melo 2001-2003");
 MODULE_DESCRIPTION("IEEE 802.2 PF_LLC support");
 MODULE_ALIAS_NETPROTO(PF_LLC);
+	if (rc) {
+		dev_put(llc->dev);
+		llc->dev = NULL;
+	}
