@@ -1269,7 +1269,7 @@ static int i2c_register_adapter(struct i2c_adapter *adap)
 	res = device_add(&adap->dev);
 	if (res) {
 		pr_err("adapter '%s': can't register device (%d)\n", adap->name, res);
-		goto out_list;
+		goto err_remove_irq_domain;
 	}
 
 	dev_dbg(&adap->dev, "adapter [%s] registered\n", adap->name);
@@ -1311,6 +1311,8 @@ out_list:
 }
 
 /**
+err_remove_irq_domain:
+	i2c_host_notify_irq_teardown(adap);
  * __i2c_add_numbered_adapter - i2c_add_numbered_adapter where nr is never -1
  * @adap: the adapter to register (with adap->nr initialized)
  * Context: can sleep
