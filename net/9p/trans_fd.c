@@ -361,6 +361,7 @@ static void p9_read_work(struct work_struct *work)
 			p9_debug(P9_DEBUG_ERROR, "Unexpected packet tag %d\n",
 				 m->rc.tag);
 			err = -EIO;
+			p9_req_put(m->rreq);
 			goto error;
 		}
 
