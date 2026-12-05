@@ -555,6 +555,9 @@ int mdiobus_read(struct mii_bus *bus, int addr, u32 regnum)
 	if (addr >= PHY_MAX_ADDR)
 		return -ENXIO;
 
+	if (addr >= PHY_MAX_ADDR)
+		return -ENXIO;
+
 	mutex_unlock(&bus->mdio_lock);
 
 	trace_mdio_access(bus, 1, addr, regnum, retval, retval);
@@ -580,6 +583,9 @@ EXPORT_SYMBOL(mdiobus_read);
 int mdiobus_write_nested(struct mii_bus *bus, int addr, u32 regnum, u16 val)
 {
 	int err;
+	if (addr >= PHY_MAX_ADDR)
+		return -ENXIO;
+
 
 	BUG_ON(in_interrupt());
 
