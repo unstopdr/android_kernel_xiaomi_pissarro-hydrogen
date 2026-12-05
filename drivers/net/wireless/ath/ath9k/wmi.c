@@ -332,6 +332,7 @@ int ath9k_wmi_cmd(struct wmi *wmi, enum wmi_cmd_id cmd_id,
 
 	/* check if wmi stopped flag is set */
 	if (unlikely(wmi->stopped)) {
+		wmi->last_seq_id = 0;
 		ret = -EPROTO;
 		goto out;
 	}
