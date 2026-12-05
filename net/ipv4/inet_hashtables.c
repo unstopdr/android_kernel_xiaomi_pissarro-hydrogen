@@ -610,7 +610,7 @@ bool inet_ehash_insert(struct sock *sk, struct sock *osk, bool *found_dup_sk)
 	spin_lock(lock);
 	if (osk) {
 		WARN_ON_ONCE(sk->sk_hash != osk->sk_hash);
-		ret = sk_nulls_replace_node_init_rcu(osk, sk);
+		ret = sk_nulls_del_node_init_rcu(osk);
 		goto unlock;
 	}
 
