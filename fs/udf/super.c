@@ -1720,7 +1720,8 @@ static noinline int udf_process_sequence(
 			if (++indirections > UDF_MAX_TD_NESTING) {
 				udf_err(sb, "too many TDs (max %u supported)\n", UDF_MAX_TD_NESTING);
 				brelse(bh);
-				return -EIO;
+				ret = -EIO;
+				goto out;
 			}
 
 			vds[VDS_POS_TERMINATING_DESC].block = block;
