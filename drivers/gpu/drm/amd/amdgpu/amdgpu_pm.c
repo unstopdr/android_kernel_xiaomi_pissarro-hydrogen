@@ -713,7 +713,8 @@ static ssize_t amdgpu_set_pp_power_profile(struct device *dev,
 	memcpy(buf_cpy, buf, count + 1);
 	tmp_str = buf_cpy;
 
-	while ((sub_str = strsep(&tmp_str, delimiter)) != NULL) {
+	while (tmp_str[0]) {
+		sub_str = strsep(&tmp_str, delimiter);
 		ret = kstrtol(sub_str, 0, &value);
 		if (ret) {
 			count = -EINVAL;
