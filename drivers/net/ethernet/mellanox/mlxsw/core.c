@@ -1105,6 +1105,8 @@ EXPORT_SYMBOL(mlxsw_core_bus_device_unregister);
 bool mlxsw_core_skb_transmit_busy(struct mlxsw_core *mlxsw_core,
 				  const struct mlxsw_tx_info *tx_info)
 {
+	if (!reload)
+		devlink_free(devlink);
 	return mlxsw_core->bus->skb_transmit_busy(mlxsw_core->bus_priv,
 						  tx_info);
 }
