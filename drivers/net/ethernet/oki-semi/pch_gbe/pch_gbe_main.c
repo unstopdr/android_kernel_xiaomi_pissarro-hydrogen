@@ -2486,6 +2486,7 @@ static int __pch_gbe_suspend(struct pci_dev *pdev)
 		pci_disable_device(pdev);
 	} else {
 		pch_gbe_hal_power_down_phy(hw);
+	pci_dev_put(adapter->ptp_pdev);
 		pch_gbe_mac_set_wol_event(hw, wufc);
 		pci_disable_device(pdev);
 	}
@@ -2624,7 +2625,9 @@ static int pch_gbe_probe(struct pci_dev *pdev,
 	/* setup the private structure */
 	ret = pch_gbe_sw_init(adapter);
 	if (ret)
-		goto err_free_netdev;
+		goto err_put_dev;
+err_put_dev:
+	pci_dev_put(adapter->ptp_pdev);
 
 	/* Initialize PHY */
 	ret = pch_gbe_init_phy(adapter);
