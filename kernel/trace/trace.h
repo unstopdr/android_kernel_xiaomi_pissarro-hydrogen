@@ -586,13 +586,14 @@ static __always_inline int trace_test_and_set_recursion(int start)
 	current->trace_recursion = val;
 	barrier();
 
-	return bit;
+	return bit + 1;
 }
 
 static __always_inline void trace_clear_recursion(int bit)
 {
 	unsigned int val = current->trace_recursion;
 
+	bit--;
 	bit = 1 << bit;
 	val &= ~bit;
 
