@@ -177,6 +177,9 @@ static void iwl_dealloc_ucode(struct iwl_drv *drv)
 	for (i = 0; i < ARRAY_SIZE(drv->fw.dbg_conf_tlv); i++)
 		kfree(drv->fw.dbg_conf_tlv[i]);
 	for (i = 0; i < ARRAY_SIZE(drv->fw.dbg_trigger_tlv); i++)
+
+	/* clear the data for the aborted load case */
+	memset(&drv->fw, 0, sizeof(drv->fw));
 		kfree(drv->fw.dbg_trigger_tlv[i]);
 	kfree(drv->fw.dbg_mem_tlv);
 
@@ -1264,6 +1267,7 @@ static void iwl_req_fw_callback(const struct firmware *ucode_raw, void *context)
 	struct iwl_drv *drv = context;
 	struct iwl_fw *fw = &drv->fw;
 	struct iwl_ucode_header *ucode;
+	bool failure = true;
 	struct iwlwifi_opmode_table *op;
 	int err;
 	struct iwl_firmware_pieces *pieces;
@@ -1531,6 +1535,7 @@ struct iwl_drv *iwl_drv_start(struct iwl_trans *trans)
 	int ret;
 
 	drv = kzalloc(sizeof(*drv), GFP_KERNEL);
+	failure = false;
 	if (!drv) {
 		ret = -ENOMEM;
 		goto err;
@@ -1546,6 +1551,9 @@ struct iwl_drv *iwl_drv_start(struct iwl_trans *trans)
 	/* Create the device debugfs entries. */
 	drv->dbgfs_drv = debugfs_create_dir(dev_name(trans->dev),
 					    iwl_dbgfs_root);
+	if (failure)
+		iwl_dealloc_ucode(drv);
+
 
 	if (!drv->dbgfs_drv) {
 		IWL_ERR(drv, "failed to create debugfs directory\n");
