@@ -520,7 +520,8 @@ done:
 
 static void tcp_v6_reqsk_destructor(struct request_sock *req)
 {
-	kfree_rcu(inet_rsk(req)->ipv6_opt, rcu);
+	if (inet_rsk(req)->ipv6_opt)
+		kfree_rcu(inet_rsk(req)->ipv6_opt, rcu);
 	kfree_skb(inet_rsk(req)->pktopts);
 }
 
