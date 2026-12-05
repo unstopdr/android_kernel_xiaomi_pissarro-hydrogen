@@ -1226,7 +1226,7 @@ static int adf7242_probe(struct spi_device *spi)
 
 	ret = ieee802154_register_hw(lp->hw);
 	if (ret)
-		goto err_hw_init;
+		goto err_alloc_wq;
 
 	dev_set_drvdata(&spi->dev, lp);
 
@@ -1237,6 +1237,8 @@ static int adf7242_probe(struct spi_device *spi)
 	return ret;
 
 err_hw_init:
+	destroy_workqueue(lp->wqueue);
+err_alloc_wq:
 	mutex_destroy(&lp->bmux);
 	ieee802154_free_hw(lp->hw);
 
