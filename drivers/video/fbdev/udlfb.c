@@ -1020,6 +1020,7 @@ static int dlfb_ops_release(struct fb_info *info, int user)
 	pr_warn("released /dev/fb%d user=%d count=%d\n",
 		  info->node, user, dev->fb_count);
 
+	dlfb_free_urb_list(dlfb);
 	kref_put(&dev->kref, dlfb_free);
 
 	return 0;
