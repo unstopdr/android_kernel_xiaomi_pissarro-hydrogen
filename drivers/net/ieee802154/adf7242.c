@@ -1220,7 +1220,7 @@ static int adf7242_probe(struct spi_device *spi)
 					irq_type | IRQF_ONESHOT,
 					dev_name(&spi->dev), lp);
 	if (ret)
-		goto err_hw_init;
+		goto err_alloc_wq;
 
 	disable_irq(spi->irq);
 
@@ -1287,3 +1287,5 @@ module_spi_driver(adf7242_driver);
 MODULE_AUTHOR("Michael Hennerich <michael.hennerich@analog.com>");
 MODULE_DESCRIPTION("ADF7242 IEEE802.15.4 Transceiver Driver");
 MODULE_LICENSE("GPL");
+	destroy_workqueue(lp->wqueue);
+err_alloc_wq:
