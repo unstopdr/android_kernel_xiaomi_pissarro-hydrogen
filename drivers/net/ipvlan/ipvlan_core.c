@@ -440,6 +440,9 @@ static int ipvlan_process_v6_outbound(struct sk_buff *skb)
 
 	memset(IPCB(skb), 0, sizeof(*IPCB(skb)));
 
+
+	memset(IPCB(skb), 0, sizeof(*IPCB(skb)));
+
 {
 	struct net_device *dev = skb->dev;
 	int err, ret = NET_XMIT_DROP;
@@ -475,6 +478,9 @@ static int ipvlan_process_outbound(struct sk_buff *skb)
 		struct ethhdr *ethh = eth_hdr(skb);
 
 		if (is_multicast_ether_addr(ethh->h_dest)) {
+
+	memset(IP6CB(skb), 0, sizeof(*IP6CB(skb)));
+
 			pr_debug_ratelimited(
 				"Dropped {multi|broad}cast of type=[%x]\n",
 				ntohs(skb->protocol));
