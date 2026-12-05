@@ -603,6 +603,7 @@ struct uvc_driver {
 };
 
 /* ------------------------------------------------------------------------
+	bool flush_status;
  * Debugging, printing and logging
  */
 
