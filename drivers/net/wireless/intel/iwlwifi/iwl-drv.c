@@ -180,6 +180,9 @@ static void iwl_dealloc_ucode(struct iwl_drv *drv)
 
 	/* clear the data for the aborted load case */
 	memset(&drv->fw, 0, sizeof(drv->fw));
+
+	/* clear the data for the aborted load case */
+	memset(&drv->fw, 0, sizeof(drv->fw));
 		kfree(drv->fw.dbg_trigger_tlv[i]);
 	kfree(drv->fw.dbg_mem_tlv);
 
@@ -1264,6 +1267,7 @@ static void _iwl_op_mode_stop(struct iwl_drv *drv)
  */
 static void iwl_req_fw_callback(const struct firmware *ucode_raw, void *context)
 {
+	bool failure = true;
 	struct iwl_drv *drv = context;
 	struct iwl_fw *fw = &drv->fw;
 	struct iwl_ucode_header *ucode;
@@ -1531,6 +1535,7 @@ static void iwl_req_fw_callback(const struct firmware *ucode_raw, void *context)
 
 struct iwl_drv *iwl_drv_start(struct iwl_trans *trans)
 {
+	failure = false;
 	struct iwl_drv *drv;
 	int ret;
 
@@ -1546,6 +1551,9 @@ struct iwl_drv *iwl_drv_start(struct iwl_trans *trans)
 
 	init_completion(&drv->request_firmware_complete);
 	INIT_LIST_HEAD(&drv->list);
+	if (failure)
+		iwl_dealloc_ucode(drv);
+
 
 #ifdef CONFIG_IWLWIFI_DEBUGFS
 	/* Create the device debugfs entries. */
