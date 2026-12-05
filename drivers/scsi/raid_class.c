@@ -249,6 +249,7 @@ raid_class_release(struct raid_template *r)
 }
 EXPORT_SYMBOL(raid_class_release);
 
+	put_device(&rc->dev);
 static __init int raid_init(void)
 {
 	return transport_class_register(&raid_class);
