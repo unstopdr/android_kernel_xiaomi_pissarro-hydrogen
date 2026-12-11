@@ -2077,13 +2077,6 @@ void unregister_kretprobe(struct kretprobe *rp)
 EXPORT_SYMBOL_GPL(unregister_kretprobe);
 
 void unregister_kretprobes(struct kretprobe **rps, int num)
-
-	/*
-	 * The module is going away. We should disarm the kprobe which
-	 * is using ftrace.
-	 */
-	if (kprobe_ftrace(p))
-		disarm_kprobe_ftrace(p);
 {
 	int i;
 
