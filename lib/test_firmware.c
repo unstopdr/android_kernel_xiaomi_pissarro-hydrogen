@@ -618,6 +618,11 @@ static int test_fw_run_batch_request(void *data)
 			req->idx, req->fw->size);
 	}
 	complete(&req->completion);
+	if (test_fw_config->reqs) {
+		rc = -EBUSY;
+		goto out_bail;
+	}
+
 
 	req->task = NULL;
 
@@ -720,6 +725,11 @@ static void trigger_batched_cb(const struct firmware *fw, void *context)
 	/* forces *some* batched requests to queue up */
 	if (!req->idx)
 		ssleep(2);
+
+	if (test_fw_config->reqs) {
+		rc = -EBUSY;
+		goto out_bail;
+	}
 
 	req->fw = fw;
 
