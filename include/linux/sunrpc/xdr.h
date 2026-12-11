@@ -434,5 +434,3 @@ xdr_stream_decode_opaque_inline(struct xdr_stream *xdr, void **ptr, size_t maxle
 #endif /* __KERNEL__ */
 
 #endif /* _SUNRPC_XDR_H_ */
-	if (len > SIZE_MAX / sizeof(*p))
-		return -EBADMSG;
