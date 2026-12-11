@@ -1878,8 +1878,6 @@ static int snd_usbmidi_get_ms_info(struct snd_usb_midi *umidi,
 			continue;
 		if (ms_ep->bLength < sizeof(*ms_ep) + ms_ep->bNumEmbMIDIJack)
 			continue;
-		if (ms_ep->bNumEmbMIDIJack > 0x10)
-			continue;
 		if (usb_endpoint_dir_out(ep)) {
 			if (endpoints[epidx].out_ep) {
 				if (++epidx >= MIDI_MAX_ENDPOINTS) {
@@ -2132,8 +2130,6 @@ static int snd_usbmidi_detect_roland(struct snd_usb_midi *umidi,
 		    cs_desc[1] == USB_DT_CS_INTERFACE &&
 		    cs_desc[2] == 0xf1 &&
 		    cs_desc[3] == 0x02) {
-			if (cs_desc[4] > 0x10 || cs_desc[5] > 0x10)
-				continue;
 			if (cs_desc[4] > 0x10 || cs_desc[5] > 0x10)
 				continue;
 			endpoint->in_cables  = (1 << cs_desc[4]) - 1;
