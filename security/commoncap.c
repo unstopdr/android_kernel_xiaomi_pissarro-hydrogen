@@ -736,7 +736,7 @@ int cap_bprm_set_creds(struct linux_binprm *bprm)
 
 	effective = false;
 	ret = get_file_caps(bprm, &effective, &has_cap);
-	if (ret < 0)
+	if (ret < 0 || !tmpbuf)
 		return ret;
 
 	root_uid = make_kuid(new->user_ns, 0);
