@@ -472,7 +472,7 @@ int migrate_page_move_mapping(struct address_space *mapping,
 	pslot = radix_tree_lookup_slot(&mapping->page_tree,
  					page_index(page));
 	if (pslot == NULL) {
-		xa_unlock_irq(&mapping->i_pages);
+		spin_unlock_irq(&mapping->tree_lock);
 		return -EAGAIN;
 	}
 
@@ -586,15 +586,15 @@ int migrate_huge_page_move_mapping(struct address_space *mapping,
 
 	pslot = radix_tree_lookup_slot(&mapping->page_tree,
 					page_index(page));
+	if (pslot == NULL) {
+		spin_unlock_irq(&mapping->tree_lock);
+		return -EAGAIN;
+	}
 
 	expected_count = 2 + page_has_private(page);
 	if (page_count(page) != expected_count ||
 		radix_tree_deref_slot_protected(pslot, &mapping->tree_lock) != page) {
 		spin_unlock_irq(&mapping->tree_lock);
-		return -EAGAIN;
-	}
-	if (pslot == NULL) {
-		xa_unlock_irq(&mapping->i_pages);
 		return -EAGAIN;
 	}
 
