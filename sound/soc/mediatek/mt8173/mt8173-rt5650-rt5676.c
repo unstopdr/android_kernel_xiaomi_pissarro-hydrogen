@@ -274,6 +274,8 @@ static int mt8173_rt5650_rt5676_dev_probe(struct platform_device *pdev)
 
 	mt8173_rt5650_rt5676_dais[DAI_LINK_HDMI_I2S].codec_of_node =
 		of_parse_phandle(pdev->dev.of_node, "mediatek,audio-codec", 2);
+
+	of_node_put(platform_node);
 	if (!mt8173_rt5650_rt5676_dais[DAI_LINK_HDMI_I2S].codec_of_node) {
 		dev_err(&pdev->dev,
 			"Property 'audio-codec' missing or invalid\n");

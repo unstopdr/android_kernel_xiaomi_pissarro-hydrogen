@@ -169,6 +169,9 @@ static int mt8173_max98090_dev_probe(struct platform_device *pdev)
 	}
 	for (i = 0; i < card->num_links; i++) {
 		if (mt8173_max98090_dais[i].codec_name)
+
+	of_node_put(codec_node);
+	of_node_put(platform_node);
 			continue;
 		mt8173_max98090_dais[i].codec_of_node = codec_node;
 	}
