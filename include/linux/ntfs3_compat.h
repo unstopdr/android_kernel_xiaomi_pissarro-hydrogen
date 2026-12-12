@@ -23,7 +23,18 @@
 #endif
 
 /* --- 5.7: iov_iter_copy_from_user_atomic -> copy_page_from_iter_atomic
- *          (d4b60e9b6ab5) --- */
+ *          (d4b60e9b6ab5) ---
+ *
+ * The pre-5.7 helper differs from the 5.7+ one in two ways that caller code
+ * relies on:
+ *   1. it returns the requested length unconditionally instead of the number
+ *      of bytes actually copied, and
+ *   2. it copies with iterate_all_kinds(), which does *not* advance the
+ *      iterator (the 5.7+ version ends with iov_iter_advance()).
+ * ntfs3's frame loop treats the return value as "bytes consumed" and keeps
+ * looping while iov_iter_count() is non-zero, so without the advance it walks
+ * off the end of the write and the following frames fail with -EINVAL.
+ * Advance the iterator ourselves and return the true consumed count. --- */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
 #ifndef copy_page_from_iter_atomic
 static inline size_t ntfs3_copy_page_from_iter_atomic(struct page *page,
@@ -32,7 +43,15 @@ static inline size_t ntfs3_copy_page_from_iter_atomic(struct page *page,
 						      struct iov_iter *i)
 {
 	/* pre-5.7 argument order: (page, iter, offset, bytes) */
-	return iov_iter_copy_from_user_atomic(page, i, offset, bytes);
+	size_t cp = iov_iter_copy_from_user_atomic(page, i, offset, bytes);
+
+	/* iov_iter_copy_from_user_atomic() always reports success even for a
+	 * pipe, where it returns 0 without copying; keep cp == 0 as "no
+	 * progress" so the caller can bail out instead of spinning. */
+	if (cp)
+		iov_iter_advance(i, cp);
+
+	return cp;
 }
 #define copy_page_from_iter_atomic(page, offset, bytes, i) \
 	ntfs3_copy_page_from_iter_atomic((page), (offset), (bytes), (i))
