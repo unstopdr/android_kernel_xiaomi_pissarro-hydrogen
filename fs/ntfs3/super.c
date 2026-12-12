@@ -909,6 +909,61 @@ static int ntfs_fill_super(struct super_block *sb, void *data, int silent)
 	u16 *shared;
 	struct MFT_REF ref;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 2, 0)
+	/*
+	 * Legacy (pre-fs_context) mount support.
+	 *
+	 * Upstream reaches this function through get_tree_bdev(), which copies
+	 * fc->s_fs_info into sb->s_fs_info before calling fill_super.  Neither
+	 * get_tree_bdev() nor fs_context exists before 5.2, and mount_bdev()
+	 * cannot carry a caller-private pointer, so allocate the super block
+	 * info here and publish it on sb before anything dereferences it.
+	 */
+	if (!sbi) {
+		struct ntfs_mount_options *opts;
+
+		opts = kzalloc(sizeof(struct ntfs_mount_options), GFP_NOFS);
+		if (!opts) {
+			err = -ENOMEM;
+			goto out0;
+		}
+
+		/* Default options, mirroring ntfs_init_fs_context(). */
+		opts->fs_uid = current_uid();
+		opts->fs_gid = current_gid();
+		opts->fs_fmask_inv = ~current_umask();
+		opts->fs_dmask_inv = ~current_umask();
+
+		sbi = kzalloc(sizeof(struct ntfs_sb_info), GFP_NOFS);
+		if (!sbi) {
+			kfree(opts);
+			err = -ENOMEM;
+			goto out0;
+		}
+
+		sbi->upcase = kvmalloc(0x10000 * sizeof(short), GFP_KERNEL);
+		if (!sbi->upcase) {
+			kfree(sbi);
+			kfree(opts);
+			err = -ENOMEM;
+			goto out0;
+		}
+
+		ratelimit_state_init(&sbi->msg_ratelimit,
+				     DEFAULT_RATELIMIT_INTERVAL,
+				     DEFAULT_RATELIMIT_BURST);
+
+		mutex_init(&sbi->compress.mtx_lznt);
+#ifdef CONFIG_NTFS3_LZX_XPRESS
+		mutex_init(&sbi->compress.mtx_xpress);
+		mutex_init(&sbi->compress.mtx_lzx);
+#endif
+
+		sbi->options = opts;
+		sb->s_fs_info = sbi;
+	}
+#endif
+
 	ref.high = 0;
 
 	sbi->sb = sb;
@@ -1299,6 +1354,12 @@ out:
 	sb->s_fs_info = NULL;
 
 	return err;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 2, 0)
+out0:
+	/* Allocation failed before sbi existed; nothing to release. */
+	sb->s_fs_info = NULL;
+	return err;
+#endif
 }
 
 void ntfs_unmap_meta(struct super_block *sb, CLST lcn, CLST len)
@@ -1627,52 +1688,16 @@ bad_val:
 /*
  * ntfs_mount - pre-5.2 mount entry.
  *
- * ntfs_init_fs_context() used to allocate ntfs_sb_info, ntfs_mount_options and
- * the upcase table before parse_param() ran.  With no fs_context there is no
- * init hook, so reproduce that allocation here; ntfs_fill_super() then finds a
- * fully populated sb->s_fs_info, exactly as it expects.
+ * There is no fs_context and no init hook on this kernel, and mount_bdev()
+ * cannot carry a caller-private pointer into fill_super.  ntfs_fill_super()
+ * therefore allocates and publishes its own sb->s_fs_info; this function only
+ * has to mount the block device and then apply the option string.
  */
 static struct dentry *ntfs_mount(struct file_system_type *fs_type, int flags,
 				 const char *dev_name, void *data)
 {
-	struct ntfs_mount_options *opts;
-	struct ntfs_sb_info *sbi;
 	struct dentry *root;
 	int err;
-
-	opts = kzalloc(sizeof(struct ntfs_mount_options), GFP_NOFS);
-	if (!opts)
-		return ERR_PTR(-ENOMEM);
-
-	/* Default options, mirroring ntfs_init_fs_context(). */
-	opts->fs_uid = current_uid();
-	opts->fs_gid = current_gid();
-	opts->fs_fmask_inv = ~current_umask();
-	opts->fs_dmask_inv = ~current_umask();
-
-	sbi = kzalloc(sizeof(struct ntfs_sb_info), GFP_NOFS);
-	if (!sbi) {
-		kfree(opts);
-		return ERR_PTR(-ENOMEM);
-	}
-
-	sbi->upcase = kvmalloc(0x10000 * sizeof(short), GFP_KERNEL);
-	if (!sbi->upcase) {
-		kfree(sbi);
-		kfree(opts);
-		return ERR_PTR(-ENOMEM);
-	}
-
-	ratelimit_state_init(&sbi->msg_ratelimit, DEFAULT_RATELIMIT_INTERVAL,
-			     DEFAULT_RATELIMIT_BURST);
-
-	mutex_init(&sbi->compress.mtx_lznt);
-#ifdef CONFIG_NTFS3_LZX_XPRESS
-	mutex_init(&sbi->compress.mtx_xpress);
-	mutex_init(&sbi->compress.mtx_lzx);
-#endif
-
-	sbi->options = opts;
 
 	root = mount_bdev(fs_type, flags, dev_name, data, ntfs_fill_super);
 	if (IS_ERR(root)) {
