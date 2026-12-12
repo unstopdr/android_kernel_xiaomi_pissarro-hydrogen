@@ -66,9 +66,37 @@ nmeta selftest <dir>            round-trip verification
 3. The directory bit is forced by the driver: `xattr.c:838` does
    `if (S_ISDIR) new_fa |= FILE_ATTRIBUTE_DIRECTORY;`, so asking for `0x22`
    on a directory stores `0x10000022`.
-4. `+compressed` succeeds only on an **empty** file. On a non-empty file
-   `ni_new_attr_flags()` returns `-EOPNOTSUPP`. There is no equivalent of
-   Windows' "compress this existing file".
+4. `+compressed` on a **nonresident, non-empty** attribute is refused with
+   `-EOPNOTSUPP`. The real condition is residency, not emptiness: the guard in
+   `ni_new_attr_flags()` is
+
+   ```c
+   if (!attr->non_res)
+           goto out;                  /* resident: allowed, no size check */
+   if (attr->nres.data_size) {        /* nonresident + non-empty: refuse */
+           return -EOPNOTSUPP;
+   }
+   ```
+
+   Upstream `master` is line-for-line identical here (only indentation and a
+   leading `ni = ni->base;` differ), so this is not a backport artefact.
+
+   Practically it still looks like "empty files only", because **ntfs3 never
+   creates resident DATA attributes** - even a 0-byte file lands as
+   `NONRESIDENT data_size=0` - so the empty-file case is the only one you can
+   reach with files ntfs3 itself made. ntfs-3g and Windows do create resident
+   files, and those accept the compressed bit regardless of size:
+
+   | file | created by | DATA layout | `set 0x800` |
+   | --- | --- | --- | --- |
+   | `one.bin` (1 B) | ntfs3 | NONRESIDENT data_size=1 | refused |
+   | `emp.bin` (0 B) | ntfs-3g | RESIDENT data_size=0 | accepted |
+   | `res.txt` (30 B) | ntfs-3g | RESIDENT data_size=30 | accepted, content intact |
+
+   Setting the bit on a resident file only flips a flag - the data is inlined
+   in the MFT, so nothing is compressed. Whether the later transition to
+   nonresident actually compresses is a separate question and has **not** been
+   verified; that was inferred from reading `attr_set_size()`, not measured.
 5. ntfs3 has **no alternate data stream support** via `file:stream`. A colon
    is an ordinary filename character - verified on device.
 
@@ -79,6 +107,17 @@ nmeta selftest <dir>            round-trip verification
 - `setfa.c`, `wt3.c`, `wtest*.c`, `dbg.c` - earlier focused probes.
 - `volflags.py <img>` - parse `$Volume` (MFT record 3), decode
   `VOLUME_INFO::flags` from the raw image without mounting.
+- `mftattr.py <img>` - dump MFT record attributes straight from a raw image.
+  Prints whether each file's `ATTR_DATA` is RESIDENT or NONRESIDENT, its
+  attribute flags and its `std_fa`. This is the tool that settled the
+  compressed-attribute question: `--name res.txt`, `--rec 16`, `--all` to
+  include `$`-files. Needs only the first 512 KiB plus the MFT run, so it
+  works on a partially pulled image. Single-chunk MFT only.
+
+  Note it reads `std_fa` from `STD_INFO`'s value at `+0x20`. The record header
+  has no such field: offset 0x38 is the start of the attribute area, so
+  reading u32 there returns the first attribute type (0x10) and makes every
+  file look like a directory. That mistake was made once here.
 - `setdirty.py <img> set|clear|show` - force/clear/read the NTFS dirty bit
   offline. Needed because a plain `umount` or SIGKILL does not set it.
 - `p1..p10.sh`, `ro1.sh`, `ro2.sh` - on-device test batteries. Run as root
