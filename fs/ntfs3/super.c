@@ -888,6 +888,9 @@ out:
 /*
  * ntfs_fill_super - Try to mount.
  */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 2, 0)
+static int ntfs_parse_options(struct super_block *sb, char *options, int silent);
+#endif
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 2, 0)
 static int ntfs_fill_super(struct super_block *sb, struct fs_context *fc)
 #else
@@ -961,6 +964,24 @@ static int ntfs_fill_super(struct super_block *sb, void *data, int silent)
 
 		sbi->options = opts;
 		sb->s_fs_info = sbi;
+
+		/*
+		 * Options must be applied before the volume-state checks far
+		 * below.  Upstream gets this for free because get_tree_bdev()
+		 * runs the fs_context parser before fill_super; on the legacy
+		 * path mount_bdev() calls us first and ntfs_mount() could only
+		 * parse the string afterwards -- too late for "force", which
+		 * the dirty-volume test reads.  Parse here while the string is
+		 * still reachable through the mount_bdev() argument.
+		 */
+		err = ntfs_parse_options(sb, data, silent);
+		if (err) {
+			kfree(sbi->options);
+			kfree(sbi->upcase);
+			kfree(sbi);
+			sb->s_fs_info = NULL;
+			goto out0;
+		}
 	}
 #endif
 
@@ -1696,21 +1717,12 @@ bad_val:
 static struct dentry *ntfs_mount(struct file_system_type *fs_type, int flags,
 				 const char *dev_name, void *data)
 {
-	struct dentry *root;
-	int err;
-
-	root = mount_bdev(fs_type, flags, dev_name, data, ntfs_fill_super);
-	if (IS_ERR(root)) {
-		/* fill_super never ran, or already cleaned up via put_ntfs() */
-		return root;
-	}
-
-	err = ntfs_parse_options(root->d_sb, data, flags & MS_SILENT ? 1 : 0);
-	if (err) {
-		dput(root);
-		return ERR_PTR(err);
-	}
-	return root;
+	/*
+	 * ntfs_fill_super() allocates sb->s_fs_info on this legacy path and
+	 * applies the option string itself, because the dirty-volume check
+	 * inside it needs "force" already parsed.  Nothing to do here.
+	 */
+	return mount_bdev(fs_type, flags, dev_name, data, ntfs_fill_super);
 }
 #endif /* < 5.2 mount support */
 /* =============== end pre-5.2 mount support =============== */
