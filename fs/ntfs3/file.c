@@ -898,6 +898,17 @@ static ssize_t ntfs_compress_write(struct kiocb *iocb, struct iov_iter *from)
 		return -EOPNOTSUPP;
 	}
 
+	if (unlikely(iov_iter_is_pipe(from))) {
+		/*
+		 * Backport trap: pre-5.7 iov_iter_copy_from_user_atomic() does
+		 * not handle ITER_PIPE -- it WARNs and returns 0 without
+		 * consuming the iterator.  The copy loop below would then spin
+		 * forever on zero progress.  Pipe writes are rare; fall back to
+		 * the caller instead of hanging the kernel.
+		 */
+		return -EOPNOTSUPP;
+	}
+
 	pages = kmalloc_array(pages_per_frame, sizeof(struct page *), GFP_NOFS);
 	if (!pages)
 		return -ENOMEM;
@@ -1043,6 +1054,22 @@ static ssize_t ntfs_compress_write(struct kiocb *iocb, struct iov_iter *from)
 				ip++;
 				off = 0;
 			}
+		}
+
+		if (!copied) {
+			/*
+			 * No progress: the iterator could not be consumed (bad
+			 * user buffer, or an unsupported iterator type).  Break
+			 * out instead of looping forever in the outer while().
+			 */
+			for (ip = 0; ip < pages_per_frame; ip++) {
+				page = pages[ip];
+				unlock_page(page);
+				put_page(page);
+			}
+			if (!err)
+				err = -EFAULT;
+			goto out;
 		}
 
 		ni_lock(ni);
