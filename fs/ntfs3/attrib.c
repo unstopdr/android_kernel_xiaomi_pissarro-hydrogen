@@ -452,8 +452,16 @@ again:
 again_1:
 	align = sbi->cluster_size;
 
-	if (is_ext)
+	if (is_ext) {
 		align <<= attr_b->nres.c_unit;
+		/*
+		 * Never keep preallocated clusters for sparse or compressed
+		 * attributes (upstream 3a6aba7f3cf2).  Their frames are
+		 * allocated on demand and a stale allocation both wastes
+		 * space and trips fsx.
+		 */
+		keep_prealloc = false;
+	}
 
 	old_valid = le64_to_cpu(attr_b->nres.valid_size);
 	old_size = le64_to_cpu(attr_b->nres.data_size);

@@ -493,8 +493,16 @@ static int ntfs_truncate(struct inode *inode, loff_t new_size)
 	truncate_setsize(inode, new_size);
 
 	down_write(&ni->file.run_lock);
+	/*
+	 * Shrinking must release the clusters past the new end.  Passing
+	 * keep_prealloc here made attr_set_size() take its "only update
+	 * data_size" shortcut, so truncate() dropped i_size but left the
+	 * clusters allocated: the space was leaked until the file was
+	 * deleted, and a later rewrite could not reuse it.  Preallocation is
+	 * for growing a file, not for cutting one short.
+	 */
 	err = attr_set_size(ni, ATTR_DATA, NULL, 0, &ni->file.run, new_size,
-			    &new_valid, true, NULL);
+			    &new_valid, false, NULL);
 	up_write(&ni->file.run_lock);
 
 	if (new_valid < ni->i_valid)
