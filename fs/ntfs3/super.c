@@ -233,6 +233,12 @@ enum Opt {
 	Opt_iocharset,
 	Opt_prealloc,
 	Opt_noacsrules,
+	/* Handled by the LSM; accepted so the mount is not rejected. */
+	Opt_context,
+	Opt_fscontext,
+	Opt_rootcontext,
+	Opt_defcontext,
+	Opt_seclabel,
 	Opt_err,
 };
 
@@ -252,6 +258,12 @@ static const struct fs_parameter_spec ntfs_fs_parameters[] = {
 	fsparam_flag_no("prealloc",		Opt_prealloc),
 	fsparam_flag_no("acsrules",		Opt_noacsrules),
 	fsparam_string("iocharset",		Opt_iocharset),
+	/* Accepted for the LSM's benefit, ignored by the filesystem. */
+	fsparam_string("context",		Opt_context),
+	fsparam_string("fscontext",		Opt_fscontext),
+	fsparam_string("rootcontext",		Opt_rootcontext),
+	fsparam_string("defcontext",		Opt_defcontext),
+	fsparam_flag_no("seclabel",		Opt_seclabel),
 	{}
 };
 
@@ -361,6 +373,13 @@ static int ntfs_fs_parse_param(struct fs_context *fc,
 		break;
 	case Opt_noacsrules:
 		opts->noacsrules = result.negated ? 1 : 0;
+		break;
+	case Opt_context:
+	case Opt_fscontext:
+	case Opt_rootcontext:
+	case Opt_defcontext:
+	case Opt_seclabel:
+		/* Owned by the LSM, not the filesystem.  Accept and ignore. */
 		break;
 	default:
 		/* Should not be here unless we forget add case. */
@@ -1550,6 +1569,12 @@ enum {
 	Opt_uid, Opt_gid, Opt_umask, Opt_dmask, Opt_fmask,
 	Opt_immutable, Opt_discard, Opt_force, Opt_sparse, Opt_nohidden,
 	Opt_showmeta, Opt_acl, Opt_iocharset, Opt_prealloc, Opt_noacsrules,
+	/* These are consumed by the LSM from the raw data string before the
+	 * filesystem ever sees it.  They are recognised here purely so that
+	 * match_token() does not reject the mount with -EINVAL; the value is
+	 * deliberately ignored. */
+	Opt_context, Opt_fscontext, Opt_rootcontext, Opt_defcontext,
+	Opt_seclabel,
 	Opt_err,
 };
 
@@ -1578,6 +1603,12 @@ static const match_table_t ntfs_tokens = {
 	{ Opt_prealloc, "noprealloc" },
 	{ Opt_noacsrules, "acsrules" },
 	{ Opt_noacsrules, "noacsrules" },
+	{ Opt_context, "context=%s" },
+	{ Opt_fscontext, "fscontext=%s" },
+	{ Opt_rootcontext, "rootcontext=%s" },
+	{ Opt_defcontext, "defcontext=%s" },
+	{ Opt_seclabel, "seclabel" },
+	{ Opt_seclabel, "noseclabel" },
 	{ Opt_err, NULL }
 };
 
@@ -1692,6 +1723,16 @@ static int ntfs_parse_options(struct super_block *sb, char *options, int silent)
 		case Opt_noacsrules:
 			negated = !strncmp(p, "no", 2);
 			opts->noacsrules = negated;
+			break;
+		case Opt_context:
+		case Opt_fscontext:
+		case Opt_rootcontext:
+		case Opt_defcontext:
+		case Opt_seclabel:
+			/*
+			 * Handled by the LSM from the raw data string passed to
+			 * mount(2), not by us.  Accept and ignore.
+			 */
 			break;
 		default:
 			if (!silent)
