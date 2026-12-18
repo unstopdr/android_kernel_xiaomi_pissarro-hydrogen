@@ -766,9 +766,6 @@ static int update_filter(struct tap_filter *filter, void __user *arg)
 
 	nexact = n;
 
-	if (clean)
-		sock_put(&tfile->sk);
-
 	/* Remaining multicast addresses are hashed,
 	 * unicast will leave the filter disabled. */
 	memset(filter->mask, 0, sizeof(filter->mask));
@@ -1968,10 +1965,8 @@ static struct proto tun_proto = {
 	.obj_size	= sizeof(struct tun_file),
 };
 
-		napi_complete(&tfile->napi);
 static int tun_flags(struct tun_struct *tun)
 {
-		napi_complete(&tfile->napi);
 	return tun->flags & (TUN_FEATURES | IFF_PERSIST | IFF_TUN | IFF_TAP);
 }
 

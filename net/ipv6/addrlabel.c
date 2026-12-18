@@ -369,7 +369,7 @@ static int __net_init ip6addrlbl_net_init(struct net *net)
 	return 0;
 
 err_ip6addrlbl_add:
-	hlist_for_each_entry_safe(p, n, &net->ipv6.ip6addrlbl_table.head, list) {
+	hlist_for_each_entry_safe(p, n, &ip6addrlbl_table.head, list) {
 		hlist_del_rcu(&p->list);
 		kfree_rcu(p, rcu);
 	}
