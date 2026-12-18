@@ -1269,7 +1269,7 @@ static int i2c_register_adapter(struct i2c_adapter *adap)
 	res = device_add(&adap->dev);
 	if (res) {
 		pr_err("adapter '%s': can't register device (%d)\n", adap->name, res);
-		goto err_remove_irq_domain;
+		goto out_list;
 	}
 
 	dev_dbg(&adap->dev, "adapter [%s] registered\n", adap->name);

@@ -93,7 +93,7 @@ drm_atomic_state_init(struct drm_device *dev, struct drm_atomic_state *state)
 	 * own reference and cannot rely on the on implied by drm_file in the
 	 * ioctl call.
 	 */
-	drm_dev_get(dev);
+	drm_dev_ref(dev);
 	state->dev = dev;
 
 	DRM_DEBUG_ATOMIC("Allocated atomic state %p\n", state);
@@ -267,7 +267,7 @@ void __drm_atomic_state_free(struct kref *ref)
 		kfree(state);
 	}
 
-	drm_dev_put(dev);
+	drm_dev_unref(dev);
 }
 EXPORT_SYMBOL(__drm_atomic_state_free);
 
@@ -2412,8 +2412,6 @@ static void complete_signaling(struct drm_device *dev,
 		 * to prevent a double free in drm_atomic_state_clear.
 		 */
 		if (event && (event->base.fence || event->base.file_priv)) {
-			if (crtc_state->commit && crtc_state->commit->abort_completion)
-				drm_crtc_commit_put(crtc_state->commit);
 			drm_event_cancel_free(dev, &event->base);
 			crtc_state->event = NULL;
 		}
