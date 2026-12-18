@@ -1970,8 +1970,9 @@ ext4_xattr_block_set(handle_t *handle, struct inode *inode,
 				goto cleanup;
 			goto inserted;
 		} else {
+			int offset;
 clone_block:
-			int offset = (char *)s->here - bs->bh->b_data;
+			offset = (char *)s->here - bs->bh->b_data;
 
 			unlock_buffer(bs->bh);
 			ea_bdebug(bs->bh, "cloning");
