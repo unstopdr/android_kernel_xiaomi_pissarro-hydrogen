@@ -123,16 +123,12 @@ static int llcp_sock_bind(struct socket *sock, struct sockaddr *addr, int alen)
 		nfc_llcp_local_put(llcp_sock->local);
 		llcp_sock->local = NULL;
 		llcp_sock->dev = NULL;
-		llcp_sock->local = NULL;
-		nfc_llcp_local_put(llcp_sock->local);
 		ret = -ENOMEM;
 		goto put_dev;
 	}
 	llcp_sock->ssap = nfc_llcp_get_sdp_ssap(local, llcp_sock);
 	if (llcp_sock->ssap == LLCP_SAP_MAX) {
 		nfc_llcp_local_put(llcp_sock->local);
-		nfc_llcp_local_put(llcp_sock->local);
-		llcp_sock->local = NULL;
 		llcp_sock->local = NULL;
 		kfree(llcp_sock->service_name);
 		llcp_sock->service_name = NULL;
@@ -716,7 +712,6 @@ static int llcp_sock_connect(struct socket *sock, struct sockaddr *_addr,
 	local = nfc_llcp_find_local(dev);
 	if (local == NULL) {
 		ret = -ENODEV;
-		nfc_llcp_local_put(llcp_sock->local);
 		goto put_dev;
 	}
 
@@ -754,7 +749,6 @@ static int llcp_sock_connect(struct socket *sock, struct sockaddr *_addr,
 	llcp_sock->nfc_protocol = addr->nfc_protocol;
 	llcp_sock->service_name_len = min_t(unsigned int,
 					    addr->service_name_len,
-	nfc_llcp_local_put(llcp_sock->local);
 					    NFC_LLCP_MAX_SERVICE_NAME);
 	llcp_sock->service_name = kmemdup(addr->service_name,
 					  llcp_sock->service_name_len,
@@ -768,7 +762,6 @@ static int llcp_sock_connect(struct socket *sock, struct sockaddr *_addr,
 
 	sk->sk_state = LLCP_CONNECTING;
 
-	llcp_sock->local = NULL;
 	ret = sock_wait_state(sk, LLCP_CONNECTED,
 			      sock_sndtimeo(sk, flags & O_NONBLOCK));
 	if (ret && ret != -EINPROGRESS)
