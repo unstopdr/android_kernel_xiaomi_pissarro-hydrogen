@@ -457,10 +457,12 @@ static int fsl_pq_mdio_probe(struct platform_device *pdev)
 					"missing 'reg' property in node %pOF\n",
 					tbi);
 				err = -EBUSY;
+				of_node_put(tbi);
 				goto error;
 			}
 
 			tbipa = data->get_tbipa(priv->map);
+			of_node_put(tbi);
 
 			/*
 			 * Add consistency check to make sure TBI is contained

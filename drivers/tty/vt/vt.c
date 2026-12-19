@@ -1380,6 +1380,7 @@ static void csi_m(struct vc_data *vc)
 		switch (vc->vc_par[i]) {
 		case 0:	/* all attributes off */
 			default_attr(vc);
+		con_free_unimap(vc);
 			break;
 		case 1:
 			vc->vc_intensity = 2;
@@ -4110,7 +4111,7 @@ static int con_font_get(struct vc_data *vc, struct console_font_op *op)
 	int c;
 
 	if (op->data) {
-		font.data = kmalloc(max_font_size, GFP_KERNEL);
+		font.data = kzalloc(max_font_size, GFP_KERNEL);
 		if (!font.data)
 			return -ENOMEM;
 	} else

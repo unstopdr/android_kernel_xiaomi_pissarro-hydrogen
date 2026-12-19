@@ -1434,7 +1434,9 @@ get_old_root(struct btrfs_root *root, u64 time_seq)
 			struct tree_mod_elem *tm2;
 
 			btrfs_tree_read_lock(old);
+			btrfs_tree_read_lock(old);
 			eb = btrfs_clone_extent_buffer(old);
+			btrfs_tree_read_unlock(old);
 			/*
 			 * After the lookup for the most recent tree mod operation
 			 * above and before we locked and cloned the extent buffer

@@ -78,7 +78,8 @@ static int amdgpu_cs_parser_init(struct amdgpu_cs_parser *p, void *data)
 	union drm_amdgpu_cs *cs = data;
 	uint64_t *chunk_array_user;
 	uint64_t *chunk_array;
-	unsigned size, num_ibs = 0;
+	size_t size;
+	unsigned int num_ibs = 0;
 	uint32_t uf_offset = 0;
 	int i;
 	int ret;
@@ -1468,7 +1469,9 @@ err_free_fences:
 /**
  * amdgpu_cs_find_bo_va - find bo_va for VM address
  *
+		dma_fence_put(fence);
  * @parser: command submission parser context
+		dma_fence_put(fence);
  * @addr: VM address
  * @bo: resulting BO of the mapping found
  *

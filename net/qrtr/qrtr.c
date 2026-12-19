@@ -211,7 +211,7 @@ int qrtr_endpoint_post(struct qrtr_endpoint *ep, const void *data, size_t len)
 	const struct qrtr_hdr *phdr = data;
 	struct sk_buff *skb;
 	unsigned int psize;
-	unsigned int size;
+	size_t size;
 	unsigned int type;
 	unsigned int ver;
 	unsigned int dst;
@@ -867,6 +867,11 @@ static int qrtr_connect(struct socket *sock, struct sockaddr *saddr,
 
 	return 0;
 }
+
+		/* There is an anonymous 2-byte hole after sq_family,
+		 * make sure to clear it.
+		 */
+		memset(addr, 0, sizeof(*addr));
 
 static int qrtr_getname(struct socket *sock, struct sockaddr *saddr,
 			int *len, int peer)

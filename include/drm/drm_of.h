@@ -4,6 +4,7 @@
 
 #include <linux/of_graph.h>
 
+#include <linux/of.h>
 struct component_master_ops;
 struct component_match;
 struct device;
@@ -89,3 +90,4 @@ static inline int drm_of_encoder_active_port_id(struct device_node *node,
 }
 
 #endif /* __DRM_OF_H__ */
+

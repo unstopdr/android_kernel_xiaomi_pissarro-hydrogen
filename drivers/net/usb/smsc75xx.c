@@ -1435,13 +1435,17 @@ static int smsc75xx_reset(struct usbnet *dev)
 	ret = smsc75xx_write_reg(dev, FCT_RX_CTL, buf);
 	if (ret < 0) {
 		netdev_warn(dev->net, "Failed to write FCT_RX_CTL: %d\n", ret);
-		return ret;
+		goto err;
 	}
 
 	netif_dbg(dev, ifup, dev->net, "FCT_RX_CTL set to 0x%08x\n", buf);
 
 	netif_dbg(dev, ifup, dev->net, "smsc75xx_reset, return 0\n");
 	return 0;
+
+err:
+	kfree(pdata);
+	return ret;
 }
 
 static const struct net_device_ops smsc75xx_netdev_ops = {
@@ -1468,7 +1472,7 @@ static int smsc75xx_bind(struct usbnet *dev, struct usb_interface *intf)
 	ret = usbnet_get_endpoints(dev, intf);
 	if (ret < 0) {
 		netdev_warn(dev->net, "usbnet_get_endpoints failed: %d\n", ret);
-		return ret;
+		goto err;
 	}
 
 	dev->data[0] = (unsigned long)kzalloc(sizeof(struct smsc75xx_priv),
@@ -1551,13 +1555,13 @@ static int smsc75xx_write_wuff(struct usbnet *dev, int filter, u32 wuf_cfg,
 	ret = smsc75xx_write_reg(dev, cfg_base, wuf_cfg);
 	if (ret < 0) {
 		netdev_warn(dev->net, "Error writing WUF_CFGX\n");
-		return ret;
+		goto err;
 	}
 
 	ret = smsc75xx_write_reg(dev, mask_base, wuf_mask1);
 	if (ret < 0) {
 		netdev_warn(dev->net, "Error writing WUF_MASKX\n");
-		return ret;
+		goto err;
 	}
 
 	ret = smsc75xx_write_reg(dev, mask_base + 4, 0);
@@ -1579,6 +1583,10 @@ static int smsc75xx_write_wuff(struct usbnet *dev, int filter, u32 wuf_cfg,
 	}
 
 	return 0;
+
+err:
+	kfree(pdata);
+	return ret;
 }
 
 static int smsc75xx_enter_suspend0(struct usbnet *dev)

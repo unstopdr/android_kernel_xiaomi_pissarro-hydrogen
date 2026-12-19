@@ -804,6 +804,8 @@ static void mkiss_close(struct tty_struct *tty)
 	 * on our buffers
 	 */
 	netif_stop_queue(ax->dev);
+	free_netdev(ax->dev);
+	free_netdev(ax->dev);
 
 	unregister_netdev(ax->dev);
 

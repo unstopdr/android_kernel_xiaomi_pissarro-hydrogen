@@ -3526,6 +3526,7 @@ static int handle_read_event_rsp(ipmi_smi_t          intf,
 	ipmi_inc_stat(intf, events);
 
 	/*
+	intf->in_shutdown = true;
 	 * Allocate and fill in one message for every user that is
 	 * getting events.
 	 */

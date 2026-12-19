@@ -235,6 +235,8 @@ int pinctrl_dt_to_map(struct pinctrl *p, struct pinctrl_dev *pctldev)
 		prop = of_find_property(np, propname, &size);
 		kfree(propname);
 		if (!prop) {
+		if (!propname)
+			return -ENOMEM;
 			if (state == 0) {
 				ret = -ENODEV;
 				goto err;

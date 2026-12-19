@@ -458,6 +458,11 @@ static irqreturn_t mcp23s08_irq(int irq, void *data)
 
 	mutex_lock(&mcp->lock);
 	if (mcp_read(mcp, MCP_INTF, &intf) < 0) {
+	if (intf == 0) {
+		/* There is no interrupt pending */
+		return IRQ_HANDLED;
+	}
+
 		mutex_unlock(&mcp->lock);
 		return IRQ_HANDLED;
 	}
@@ -485,11 +490,6 @@ static irqreturn_t mcp23s08_irq(int irq, void *data)
 	gpio_orig = mcp->cached_gpio;
 	mcp->cached_gpio = gpio;
 	mutex_unlock(&mcp->lock);
-
-	if (intf == 0) {
-		/* There is no interrupt pending */
-		return IRQ_HANDLED;
-	}
 
 	dev_dbg(mcp->chip.parent,
 		"intcap 0x%04X intf 0x%04X gpio_orig 0x%04X gpio 0x%04X\n",

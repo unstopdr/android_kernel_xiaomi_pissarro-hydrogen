@@ -678,6 +678,14 @@ static int
 ath10k_wmi_tlv_op_pull_vdev_start_ev(struct ath10k *ar, struct sk_buff *skb,
 				     struct wmi_vdev_start_ev_arg *arg)
 {
+	if (!ev) {
+		kfree(tb);
+		return -EPROTO;
+	}
+	if (!ev) {
+		kfree(tb);
+		return -EPROTO;
+	}
 	const void **tb;
 	const struct wmi_vdev_start_response_event *ev;
 	int ret;

@@ -669,6 +669,11 @@ out:
 							   vlan->fwd_priv);
 		vlan->fwd_priv = NULL;
 	}
+	/* @dev might have been made visible before an error was detected.
+	 * Make sure to observe an RCU grace period before our caller
+	 * (rtnl_newlink()) frees it.
+	 */
+	synchronize_net();
 	return err;
 }
 
@@ -1460,6 +1465,11 @@ destroy_macvlan_port:
 		macvlan_flush_sources(port, vlan);
 		macvlan_port_destroy(port->dev);
 	}
+	/* @dev might have been made visible before an error was detected.
+	 * Make sure to observe an RCU grace period before our caller
+	 * (rtnl_newlink()) frees it.
+	 */
+	synchronize_net();
 	return err;
 }
 EXPORT_SYMBOL_GPL(macvlan_common_newlink);

@@ -35,7 +35,7 @@ static void nft_socket_eval(const struct nft_expr *expr,
 		default:
 			WARN_ON_ONCE(1);
 			regs->verdict.code = NFT_BREAK;
-			return;
+			goto out_put_sk;
 		}
 
 	if(!sk) {
@@ -43,6 +43,7 @@ static void nft_socket_eval(const struct nft_expr *expr,
 		return;
 	}
 
+out_put_sk:
 	/* So that subsequent socket matching not to require other lookups. */
 	skb->sk = sk;
 

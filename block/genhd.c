@@ -688,9 +688,11 @@ void device_add_disk(struct device *parent, struct gendisk *disk)
 	 */
 	WARN_ON_ONCE(!blk_get_queue(disk->queue));
 
-	retval = sysfs_create_link(&disk_to_dev(disk)->kobj, &bdi->dev->kobj,
-				   "bdi");
-	WARN_ON(retval);
+	if (bdi->dev) {
+		retval = sysfs_create_link(&disk_to_dev(disk)->kobj,
+					   &bdi->dev->kobj, "bdi");
+		WARN_ON(retval);
+	}
 
 	disk_add_events(disk);
 	blk_integrity_add(disk);

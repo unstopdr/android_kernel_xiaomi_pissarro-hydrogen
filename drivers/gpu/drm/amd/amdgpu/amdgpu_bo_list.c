@@ -58,7 +58,7 @@ static void amdgpu_bo_list_release_rcu(struct kref *ref)
 static int amdgpu_bo_list_create(struct amdgpu_device *adev,
 				 struct drm_file *filp,
 				 struct drm_amdgpu_bo_list_entry *info,
-				 unsigned num_entries,
+				 size_t num_entries,
 				 int *id)
 {
 	int r;

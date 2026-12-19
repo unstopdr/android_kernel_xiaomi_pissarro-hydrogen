@@ -905,7 +905,7 @@ int rxrpc_request_key(struct rxrpc_sock *rx, char __user *optval, int optlen)
 
 	_enter("");
 
-	if (optlen <= 0 || optlen > PAGE_SIZE - 1 || rx->securities)
+	if (optlen <= 0 || optlen > PAGE_SIZE - 1 || rx->key)
 		return -EINVAL;
 
 	description = memdup_user_nul(optval, optlen);
@@ -935,6 +935,9 @@ int rxrpc_server_keyring(struct rxrpc_sock *rx, char __user *optval,
 	char *description;
 
 	_enter("");
+
+	if (rx->securities)
+		return -EINVAL;
 
 	if (optlen <= 0 || optlen > PAGE_SIZE - 1)
 		return -EINVAL;

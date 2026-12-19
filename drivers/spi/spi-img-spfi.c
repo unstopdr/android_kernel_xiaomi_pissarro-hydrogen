@@ -744,8 +744,10 @@ static int img_spfi_runtime_resume(struct device *dev)
 	int ret;
 
 	ret = clk_prepare_enable(spfi->sys_clk);
-	if (ret)
+	if (ret) {
+		pm_runtime_put_noidle(dev);
 		return ret;
+	}
 	ret = clk_prepare_enable(spfi->spfi_clk);
 	if (ret) {
 		clk_disable_unprepare(spfi->sys_clk);

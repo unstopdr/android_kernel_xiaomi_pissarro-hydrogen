@@ -627,6 +627,7 @@ void __fd_install(struct files_struct *files, unsigned int fd,
 	/* coupled with smp_wmb() in expand_fdtable() */
 	smp_rmb();
 	fdt = rcu_dereference_sched(files->fdt);
+	fd = array_index_nospec(fd, fdt->max_fds);
 	BUG_ON(fdt->fd[fd] != NULL);
 	rcu_assign_pointer(fdt->fd[fd], file);
 	rcu_read_unlock_sched();
