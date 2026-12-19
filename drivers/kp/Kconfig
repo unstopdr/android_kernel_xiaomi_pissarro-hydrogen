@@ -1,0 +1,13 @@
+config KERNELPATCH
+	tristate "KernelPatch (supercall / KPM root framework)"
+	depends on KALLSYMS
+	help
+	  KernelPatch core: inline-hook engine, supercall channel (syscall
+	  hook), KPM loader and Android su support, compiled from the
+	  vendored LyraVoid/KernelPatch source under drivers/kp/.
+	
+	  y  - built into vmlinux (initializes at device_initcall)
+	  m  - builds the loadable kernelpatch.ko
+	  n  - disabled
+	
+	  If unsure, say N.

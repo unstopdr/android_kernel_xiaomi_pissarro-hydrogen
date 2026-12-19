@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# KernelPatch core, in-tree build (vendor drop of LyraVoid/KernelPatch lkm/).
+# CONFIG_KERNELPATCH=y builds it into vmlinux; =m builds kernelpatch.ko.
+# Layout mirrors the upstream repo (lkm/ + kernel/) so the relative
+# includes inside the sources ("../../kernel/base/hook.c") and the
+# -I paths below resolve unchanged.
+
+obj-$(CONFIG_KERNELPATCH) += kernelpatch.o
+
+kernelpatch-objs := \
+	lkm/core/init.o \
+	lkm/infra/symbol_resolver.o \
+	lkm/infra/patch_memory.o \
+	lkm/infra/syscall_table.o \
+	lkm/infra/sha256.o \
+	lkm/infra/secpass.o \
+	lkm/manager/apk_sign.o \
+	lkm/manager/manager.o \
+	lkm/supercall/supercall.o \
+	lkm/supercall/dispatch.o \
+	lkm/supercall/su.o \
+	lkm/supercall/kstorage.o \
+	lkm/supercall/sucompat.o \
+	lkm/supercall/sucompat_hook.o \
+	lkm/supercall/accctl.o \
+	lkm/hook/hook_engine.o \
+	lkm/hook/hook_runtime.o \
+	lkm/kpm/module.o \
+	lkm/kpm/relo.o \
+	lkm/kpm/insn.o \
+	lkm/kpm/symbols.o \
+	lkm/kpm/kpm.o
+
+ifeq ($(filter /%,$(src)),)
+KP_LKM_DIR := $(srctree)/$(src)
+else
+KP_LKM_DIR := $(src)
+endif
+
+# $(src)/lkm/include        -> ktypes.h shim (scdefs.h's dependency)
+# $(src)/kernel/patch/...   -> scdefs.h (KP's git-tracked uapi)
+ccflags-y += -I$(KP_LKM_DIR)/lkm/include -I$(KP_LKM_DIR)/kernel/patch/include/uapi
+ccflags-y += -I$(KP_LKM_DIR)/kernel/patch/include -I$(KP_LKM_DIR)/kernel/include
+
+# Version: single source is drivers/kp/version (repo-root version file).
+KP_VERSION_FILE := $(KP_LKM_DIR)/version
+KP_LKM_MAJOR := $(shell sed -n 's/^[[:space:]]*#define[[:space:]]*MAJOR[[:space:]]*\([0-9][0-9]*\).*/\1/p' $(KP_VERSION_FILE))
+KP_LKM_MINOR := $(shell sed -n 's/^[[:space:]]*#define[[:space:]]*MINOR[[:space:]]*\([0-9][0-9]*\).*/\1/p' $(KP_VERSION_FILE))
+KP_LKM_PATCH := $(shell sed -n 's/^[[:space:]]*#define[[:space:]]*PATCH[[:space:]]*\([0-9][0-9]*\).*/\1/p' $(KP_VERSION_FILE))
+ifeq ($(strip $(KP_LKM_MAJOR)),)
+KP_LKM_MAJOR := 0
+endif
+ifeq ($(strip $(KP_LKM_MINOR)),)
+KP_LKM_MINOR := 13
+endif
+ifeq ($(strip $(KP_LKM_PATCH)),)
+KP_LKM_PATCH := 9
+endif
+ccflags-y += -DKP_LKM_MAJOR=$(KP_LKM_MAJOR) -DKP_LKM_MINOR=$(KP_LKM_MINOR) -DKP_LKM_PATCH=$(KP_LKM_PATCH)
+
+# Android build: picks the Android SU_PATH (/system/bin/kp) and SELinux
+# contexts (u:r:kp:s0) from kernel/patch/include/uapi/scdefs.h.
+ccflags-y += -DANDROID
+
+ccflags-y += -Wno-declaration-after-statement -Wno-unused-function -Wno-unused-variable
+ccflags-y += -Wno-int-conversion -Wno-gcc-compat -Wno-missing-prototypes
+
+# 4.14 kbuild has no per-object CFLAGS support (CFLAGS_<path>/<name>.o is
+# silently ignored), so the hook_engine-specific flags upstream sets below
+# do not apply here; the flags that matter on this tree are hoisted above.
+ccflags-y += -std=gnu11 -Wno-strict-prototypes
+
+# 4.14 API compatibility layer (see lkm/include/kp_compat.h).
+ccflags-y += -include $(KP_LKM_DIR)/lkm/include/kp_compat.h
+
+# Upstream per-object flags (no-ops on 4.14, kept for reference):
+#CFLAGS_hook/hook_engine.o += -fno-sanitize=cfi -fno-stack-protector -fno-jump-tables
+#CFLAGS_hook/hook_engine.o += -fno-unwind-tables -fno-asynchronous-unwind-tables
+#CFLAGS_hook/hook_engine.o += -std=gnu11 -Wno-strict-prototypes
+#CFLAGS_hook/hook_engine.o += -fno-lto
+#CFLAGS_infra/secpass.o += -fno-sanitize=cfi
+#CFLAGS_hook/hook_engine.o += -fno-sanitize=shadow-call-stack
+#CFLAGS_hook/hook_engine.o += -mbranch-protection=bti
