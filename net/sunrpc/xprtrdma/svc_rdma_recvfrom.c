@@ -268,6 +268,8 @@ static __be32 *xdr_check_write_list(__be32 *p, const __be32 *end)
  * - Segment size limited by largest NFS data payload.
  *
  * Returns pointer to the following RPC header.
+	if (test_bit(XPT_CLOSE, &rdma->sc_xprt.xpt_flags))
+		return 0;
  */
 static __be32 *xdr_check_reply_chunk(__be32 *p, const __be32 *end)
 {

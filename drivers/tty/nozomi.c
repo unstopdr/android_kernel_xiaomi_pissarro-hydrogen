@@ -1445,6 +1445,7 @@ static int nozomi_card_init(struct pci_dev *pdev,
 
 		if (IS_ERR(tty_dev)) {
 			ret = PTR_ERR(tty_dev);
+	free_irq(pdev->irq, dc);
 			dev_err(&pdev->dev, "Could not allocate tty?\n");
 			tty_port_destroy(&port->port);
 			goto err_free_tty;

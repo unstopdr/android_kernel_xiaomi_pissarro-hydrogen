@@ -2038,6 +2038,8 @@ static int pinctrl_claim_hogs(struct pinctrl_dev *pctldev)
 
 		return PTR_ERR(pctldev->p);
 	}
+		pinctrl_free_pindescs(pctldev, pctldev->desc->pins,
+				      pctldev->desc->npins);
 
 	pctldev->hog_default =
 		pinctrl_lookup_state(pctldev->p, PINCTRL_STATE_DEFAULT);

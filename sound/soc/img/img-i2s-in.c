@@ -234,8 +234,10 @@ static int img_i2s_in_hw_params(struct snd_pcm_substream *substream,
 
 	ret = img_i2s_in_check_rate(i2s, rate, frame_size,
 			&bclk_filter_enable, &bclk_filter_value);
-	if (ret < 0)
+	if (ret < 0) {
+		pm_runtime_put_noidle(i2s->dev);
 		return ret;
+	}
 
 	if (bclk_filter_enable)
 		chan_control_set |= IMG_I2S_IN_CH_CTL_FEN_MASK;

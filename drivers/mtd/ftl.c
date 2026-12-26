@@ -351,7 +351,7 @@ static int erase_xfer(partition_t *part,
     erase->mtd = part->mbd.mtd;
     erase->callback = ftl_erase_callback;
     erase->addr = xfer->Offset;
-    erase->len = 1 << part->header.EraseUnitSize;
+    erase->len = 1ULL << part->header.EraseUnitSize;
     erase->priv = (u_long)part;
 
     ret = mtd_erase(part->mbd.mtd, erase);

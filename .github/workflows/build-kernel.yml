@@ -1,0 +1,177 @@
+name: Build Hydrogen-Secured Kernel
+
+# Manual trigger only. Produces the kernel image plus every loadable module
+# (.ko) built from this tree, so the run is a complete, flashable artifact set
+# rather than just an Image.
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Root-solution variant (fragment merged over the defconfig)"
+        type: choice
+        required: true
+        default: vanilla
+        options:
+          - vanilla
+          - kernelpatch
+          - ksu
+          - ksunext
+          - resukisu
+      device:
+        description: "Device codename (defconfig suffix)"
+        type: string
+        required: true
+        default: pissarro
+      clean:
+        description: "Full clean build (ignore any cache)"
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  build:
+    name: Build kernel + modules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (with kp-src submodule)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            ccache zip python3
+
+      - name: Set up AOSP clang toolchain
+        run: |
+          # Same pinned AOSP clang the tree is validated against.
+          CLANG_VERSION=clang-r563880c
+          mkdir -p "$HOME/toolchains"
+          git clone --depth=1 --branch=android-16.0.0_r4 \
+            https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 \
+            "$HOME/toolchains/.tmp"
+          mv "$HOME/toolchains/.tmp/$CLANG_VERSION" "$HOME/toolchains/"
+          rm -rf "$HOME/toolchains/.tmp"
+          echo "$HOME/toolchains/$CLANG_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Sync KernelPatch sources (kp-prep)
+        run: |
+          # KernelPatch lives in the drivers/kp-src submodule; kbuild can only
+          # compile objects that sit next to drivers/kp/Kbuild, so kp-prep.sh
+          # copies lkm/, kernel/ and version out of the submodule into drivers/kp/
+          # and applies the 4.14 builtin compat patch. Without this step the
+          # synced sources are absent and CONFIG_KERNELPATCH=y fails to build.
+          bash drivers/kp-prep.sh
+
+      - name: Configure kernel
+        run: |
+          set -e
+          export ARCH=arm64 SUBARCH=arm64
+          TC="$HOME/toolchains/clang-r563880c/bin"
+          export PATH="$TC:$PATH"
+          DEFCONFIG="${{ inputs.device }}_defconfig"
+
+          MAKEOPTS="O=out ARCH=$ARCH SUBARCH=$SUBARCH LLVM=1 LLVM_IAS=1 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+
+          make $MAKEOPTS "$DEFCONFIG"
+
+          # Root-solution fragment depends on the selected variant:
+          #   kernelpatch -> fragments/kernelpatch.config (CONFIG_KERNELPATCH=y,
+          #                  built from the drivers/kp-src submodule via kp-prep)
+          #   vanilla/ksu/ksunext/resukisu -> root/<variant>.config
+          # The hydrogen-secured base fragment (ntfs3 module) is layered on top
+          # of every variant.
+          case "${{ inputs.variant }}" in
+            kernelpatch)
+              ROOT_FRAGMENT=arch/arm64/configs/fragments/kernelpatch.config
+              ;;
+            *)
+              ROOT_FRAGMENT=arch/arm64/configs/root/${{ inputs.variant }}.config
+              ;;
+          esac
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config \
+            "$ROOT_FRAGMENT" \
+            arch/arm64/configs/fragments/hydrogen-secured.config
+          make $MAKEOPTS olddefconfig
+
+          echo "--- effective feature config ---"
+          grep -E 'KERNELPATCH|NTFS3' out/.config || true
+
+      - name: Build Image and modules
+        run: |
+          set -e
+          export ARCH=arm64 SUBARCH=arm64
+          TC="$HOME/toolchains/clang-r563880c/bin"
+          export PATH="$TC:$PATH"
+          MAKEOPTS="O=out ARCH=$ARCH SUBARCH=$SUBARCH LLVM=1 LLVM_IAS=1 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+
+          # Build the image AND every loadable module (=m). 'modules' walks the
+          # whole tree and emits all .ko; Image.gz is the bootable kernel.
+          make $MAKEOPTS -j"$(nproc --all)" Image.gz modules
+
+          echo "--- built modules (.ko) ---"
+          find out -name '*.ko' -printf '%p\n' | sort
+
+      - name: Collect artifacts (image + modules)
+        run: |
+          set -e
+          STAGE=artifact
+          rm -rf "$STAGE" && mkdir -p "$STAGE/modules"
+
+          # Bootable kernel image.
+          cp out/arch/arm64/boot/Image.gz "$STAGE/"
+
+          # Every loadable module, preserving relative path so vermagic and
+          # dependencies stay traceable (e.g. fs/ntfs3/ntfs3.ko).
+          (cd out && find . -name '*.ko' -print0 | \
+            while IFS= read -r -d '' f; do \
+              mkdir -p "../$STAGE/modules/$(dirname "$f")"; \
+              cp "$f" "../$STAGE/modules/$f"; \
+            done)
+
+          # Record the exact config and toolchain for reproducibility.
+          cp out/.config "$STAGE/kernel.config"
+          {
+            echo "variant=${{ inputs.variant }}"
+            echo "device=${{ inputs.device }}"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > "$STAGE/build-info.txt"
+
+          # Integrity: SHA256 of every staged file, so a downloaded artifact
+          # can be verified against the build that produced it.
+          (cd "$STAGE" && find . -type f ! -name SHA256SUMS -print0 | \
+            sort -z | xargs -0 sha256sum > SHA256SUMS)
+
+          echo "--- staged artifacts ---"
+          find "$STAGE" -type f -printf '%p\n' | sort
+
+      # Artifacts are numbered so they sort in build order: build info first,
+      # then the kernel image, then the modules.
+      - name: Upload build info artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 00-build-info-${{ inputs.device }}-${{ inputs.variant }}
+          path: |
+            artifact/kernel.config
+            artifact/build-info.txt
+            artifact/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Upload kernel image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 10-kernel-image-${{ inputs.device }}-${{ inputs.variant }}
+          path: artifact/Image.gz
+          if-no-files-found: error
+
+      - name: Upload modules (.ko) artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 20-kernel-modules-${{ inputs.device }}-${{ inputs.variant }}
+          path: artifact/modules
+          if-no-files-found: warn

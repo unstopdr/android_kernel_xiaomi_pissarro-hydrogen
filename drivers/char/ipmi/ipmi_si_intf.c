@@ -3749,6 +3749,11 @@ out_err:
 		new_smi->pdev = NULL;
 	}
 
+	if (rv && new_smi->si_sm) {
+		kfree(new_smi->si_sm);
+		new_smi->si_sm = NULL;
+	}
+
 	kfree(init_name);
 
 	return rv;

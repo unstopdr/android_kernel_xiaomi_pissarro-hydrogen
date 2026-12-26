@@ -72,6 +72,8 @@ endif
 obj-$(CONFIG_PROBE_EVENTS) += trace_probe.o
 obj-$(CONFIG_UPROBE_EVENTS) += trace_uprobe.o
 obj-$(CONFIG_GPU_TRACEPOINTS) += gpu-traces.o
+obj-$(CONFIG_TRACE_POWER_GPU_FREQUENCY) += power_gpu_frequency.o
+obj-$(CONFIG_TRACE_POWER_GPU_WORK_PERIOD) += power_gpu_work_period.o
 
 obj-$(CONFIG_TRACEPOINT_BENCHMARK) += trace_benchmark.o
 

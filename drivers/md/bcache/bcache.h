@@ -261,7 +261,7 @@ struct bcache_device {
 #define BCACHE_DEV_DETACHING	1
 #define BCACHE_DEV_UNLINK_DONE	2
 
-	unsigned		nr_stripes;
+	int			nr_stripes;
 	unsigned		stripe_size;
 	atomic_t		*stripe_sectors_dirty;
 	unsigned long		*full_dirty_stripes;

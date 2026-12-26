@@ -316,6 +316,8 @@ venc_try_fmt_common(struct venus_inst *inst, struct v4l2_format *f)
 		}
 	} else {
 		pfmt[0].sizeimage = get_framesize_compressed(pixmp->width,
+		if (!fmt)
+			return NULL;
 							     pixmp->height);
 		pfmt[0].bytesperline = 0;
 	}

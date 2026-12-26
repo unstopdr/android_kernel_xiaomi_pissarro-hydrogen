@@ -1220,13 +1220,13 @@ static int adf7242_probe(struct spi_device *spi)
 					irq_type | IRQF_ONESHOT,
 					dev_name(&spi->dev), lp);
 	if (ret)
-		goto err_hw_init;
+		goto err_alloc_wq;
 
 	disable_irq(spi->irq);
 
 	ret = ieee802154_register_hw(lp->hw);
 	if (ret)
-		goto err_hw_init;
+		goto err_alloc_wq;
 
 	dev_set_drvdata(&spi->dev, lp);
 
@@ -1237,6 +1237,8 @@ static int adf7242_probe(struct spi_device *spi)
 	return ret;
 
 err_hw_init:
+	destroy_workqueue(lp->wqueue);
+err_alloc_wq:
 	mutex_destroy(&lp->bmux);
 	ieee802154_free_hw(lp->hw);
 
@@ -1285,3 +1287,5 @@ module_spi_driver(adf7242_driver);
 MODULE_AUTHOR("Michael Hennerich <michael.hennerich@analog.com>");
 MODULE_DESCRIPTION("ADF7242 IEEE802.15.4 Transceiver Driver");
 MODULE_LICENSE("GPL");
+	destroy_workqueue(lp->wqueue);
+err_alloc_wq:

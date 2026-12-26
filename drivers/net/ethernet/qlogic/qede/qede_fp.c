@@ -829,6 +829,7 @@ static void qede_gro_ipv6_csum(struct sk_buff *skb)
 	th->check = ~tcp_v6_check(skb->len - skb_transport_offset(skb),
 				  &iph->saddr, &iph->daddr, 0);
 	tcp_gro_complete(skb);
+	tpa_info->buffer.data = sw_rx_data_cons->data;
 }
 #endif
 

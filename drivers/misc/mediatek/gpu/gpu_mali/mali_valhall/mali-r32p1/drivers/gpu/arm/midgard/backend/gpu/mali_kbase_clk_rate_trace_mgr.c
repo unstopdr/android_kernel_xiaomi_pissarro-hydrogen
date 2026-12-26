@@ -315,6 +315,13 @@ void kbase_clk_rate_trace_manager_notify_all(
 #endif
 
 		trace_gpu_frequency(new_rate_khz, clk_index);
+
+#ifdef CONFIG_TRACE_POWER_GPU_FREQUENCY
+		/* v3.2 backport: also raise the vendor power:power_gpu_frequency
+		 * event with the raw Hz rate, keyed by clk_index as gpu_id.
+		 * This mirrors the author's v3.2 collection point. */
+		trace_power_gpu_frequency(clk_index, (u32)new_rate);
+#endif
 	}
 
 	/* Notify the listeners. */

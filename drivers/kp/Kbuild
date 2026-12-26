@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# KernelPatch builtin/LKM build (bridge layer).
+#
+# KernelPatch source lives as a pristine submodule at drivers/kp-src/.
+# drivers/kp-prep.sh copies lkm/, kernel/ and version from there into this
+# directory and applies kp-4.14-compat.patch, so at build time the sources
+# are physically present here as lkm/... and kernel/... (kbuild can only
+# compile objects in the Kbuild's own directory).
+#
+# This bridge Kbuild is tracked by the kernel tree and survives submodule
+# updates; only kp-4.14-compat.patch is re-applied after a KP bump.
+#
+# CONFIG_KERNELPATCH=y -> built into vmlinux (device_initcall via
+#                         kernelpatch_builtin.c)
+# CONFIG_KERNELPATCH=m -> kernelpatch.ko
+
+obj-$(CONFIG_KERNELPATCH) += kernelpatch.o
+
+kernelpatch-objs := \
+	lkm/core/init.o \
+	lkm/infra/symbol_resolver.o \
+	lkm/infra/patch_memory.o \
+	lkm/infra/syscall_table.o \
+	lkm/infra/sha256.o \
+	lkm/infra/secpass.o \
+	lkm/manager/apk_sign.o \
+	lkm/manager/manager.o \
+	lkm/supercall/supercall.o \
+	lkm/supercall/dispatch.o \
+	lkm/supercall/su.o \
+	lkm/supercall/kstorage.o \
+	lkm/supercall/sucompat.o \
+	lkm/supercall/sucompat_hook.o \
+	lkm/supercall/task_ext.o \
+	lkm/supercall/supercmd.o \
+	lkm/supercall/userd.o \
+	lkm/supercall/accctl.o \
+	lkm/hook/hook_engine.o \
+	lkm/hook/hook_runtime.o \
+	lkm/kpm/module.o \
+	lkm/kpm/relo.o \
+	lkm/kpm/insn.o \
+	lkm/kpm/symbols.o \
+	lkm/kpm/kpm.o
+
+# Builtin-only: device_initcall wrapper (references the no-op kernelpatch_exit
+# that kp-4.14-compat.patch provides for !MODULE builds) plus the builtin
+# kernel-version spoofing. The spoofing reuses the submodule's
+# kernel/patch/common/folkpatch_uts.c (bridged, not rewritten, so KP updates
+# carry it forward); kp_uts_shim.c supplies the bare-metal helpers it expects
+# (kf_* pointers, compat_strncpy_from_user, kp_uts_kernel_write), and
+# kp-4.14-compat.patch rewrites folkpatch_uts_write() to use the shim and
+# wires SUPERCALL_UTS_SET/RESET into the dispatch.
+ifeq ($(CONFIG_KERNELPATCH),y)
+kernelpatch-objs += kernelpatch_builtin.o kp_builtin_diag.o kp_uts_shim.o kp_kpimg_shim.o \
+	kernel/patch/common/folkpatch_uts.o \
+	kernel/patch/common/folkpatch_pathhide.o \
+	kernel/patch/common/folkpatch_netisolate.o \
+	kernel/patch/common/folkpatch_suaudit.o \
+	kernel/patch/common/folkpatch_supercall.o \
+	kernel/patch/common/avc_policy.o
+endif
+
+# Include paths into the synced source tree.
+ccflags-y += -I$(src) -I$(src)/lkm/include -I$(src)/kernel/patch/include/uapi
+ccflags-y += -I$(src)/kernel/patch/include -I$(src)/kernel/include
+
+# Version: single source is the synced version file.
+KP_VERSION_FILE := $(src)/version
+KP_LKM_MAJOR := $(shell sed -n 's/^[[:space:]]*#define[[:space:]]*MAJOR[[:space:]]*\([0-9][0-9]*\).*/\1/p' $(KP_VERSION_FILE))
+KP_LKM_MINOR := $(shell sed -n 's/^[[:space:]]*#define[[:space:]]*MINOR[[:space:]]*\([0-9][0-9]*\).*/\1/p' $(KP_VERSION_FILE))
+KP_LKM_PATCH := $(shell sed -n 's/^[[:space:]]*#define[[:space:]]*PATCH[[:space:]]*\([0-9][0-9]*\).*/\1/p' $(KP_VERSION_FILE))
+ifeq ($(strip $(KP_LKM_MAJOR)),)
+KP_LKM_MAJOR := 0
+endif
+ifeq ($(strip $(KP_LKM_MINOR)),)
+KP_LKM_MINOR := 14
+endif
+ifeq ($(strip $(KP_LKM_PATCH)),)
+KP_LKM_PATCH := 0
+endif
+ccflags-y += -DKP_LKM_MAJOR=$(KP_LKM_MAJOR) -DKP_LKM_MINOR=$(KP_LKM_MINOR) -DKP_LKM_PATCH=$(KP_LKM_PATCH)
+
+# Android build: SU_PATH (/system/bin/kp) + SELinux contexts from scdefs.h.
+ccflags-y += -DANDROID
+
+ccflags-y += -Wno-declaration-after-statement -Wno-unused-function -Wno-unused-variable
+ccflags-y += -Wno-int-conversion -Wno-gcc-compat -Wno-missing-prototypes
+
+# 4.14 kbuild has no per-object CFLAGS support, so hoist the flags that matter.
+ccflags-y += -std=gnu11 -Wno-strict-prototypes
+
+# 4.14 API compatibility layer lives in the kernel tree (bridge), not the
+# submodule, so submodule updates never clobber it. Use $(srctree) so the
+# -include path resolves regardless of the object's build-directory cwd.
+ccflags-y += -include $(srctree)/drivers/kp/kp_compat.h
+
+# ---------------------------------------------------------------------------
+# kpimg bare-metal capability sources (FolkPatch pathhide/netisolate/suaudit,
+# AVC policy, UTS spoof). They pull libc-style helpers through kf_* pointers
+# and page-table primitives from kpimg's own headers via -nostdinc, and must
+# NOT see the real kernel's asm/pgtable.h etc. (macro clashes: PTE_RDONLY,
+# page_shift, CONT_PTES...). Compile them with explicit rules using the kernel
+# clang (same ABI as vmlinux) but kpimg's include paths only, then link the
+# resulting objects into kernelpatch.o. kp_kpimg_shim.c / kp_uts_shim.c supply
+# the kernel-side counterparts for every external symbol they reference.
+#
+# The explicit rules run with cwd=$(obj) (the O= output dir), so $(src) alone
+# would resolve against the output tree where the sources do not exist. Anchor
+# every include at $(srctree) so the kpimg headers are found regardless of cwd.
+# ---------------------------------------------------------------------------
+KP_IMG_INC := -I$(srctree)/$(src)/kernel \
+	-I$(srctree)/$(src)/kernel/include \
+	-I$(srctree)/$(src)/kernel/patch/include \
+	-I$(srctree)/$(src)/kernel/linux \
+	-I$(srctree)/$(src)/kernel/linux/include \
+	-I$(srctree)/$(src)/kernel/linux/arch/arm64/include \
+	-I$(srctree)/$(src)/kernel/linux/tools/arch/arm64/include
+
+KP_IMG_FLAGS := --target=aarch64-linux-gnu -nostdinc $(KP_IMG_INC) \
+	-fno-builtin -std=gnu11 -mgeneral-regs-only -ffixed-x18 -DANDROID \
+	-Dprintk=kpimg_printk -Dkallsyms_lookup_name=kpimg_kallsyms_lookup_name \
+	-Wno-asm-operand-widths -Wno-c23-extensions -Wno-return-type \
+	-Wno-invalid-noreturn -c -O2
+
+KP_IMG_SRCS := \
+	folkpatch_uts.c \
+	folkpatch_pathhide.c \
+	folkpatch_netisolate.c \
+	folkpatch_suaudit.c \
+	folkpatch_supercall.c \
+	avc_policy.c
+
+define KP_IMG_RULE
+$(obj)/kernel/patch/common/$(1:.c=.o): $(srctree)/$(src)/kernel/patch/common/$(1)
+	$$(CC) $$(KP_IMG_FLAGS) -o $$@ $$<
+endef
+
+$(foreach f,$(KP_IMG_SRCS),$(eval $(call KP_IMG_RULE,$(f))))

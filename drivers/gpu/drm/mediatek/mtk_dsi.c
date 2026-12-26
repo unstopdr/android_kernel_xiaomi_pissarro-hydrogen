@@ -6980,6 +6980,9 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	dsi->mi_cfg.crc_state = CRC_MODE_MAX;
 	dsi->mi_cfg.bl_enable = true;
 	dsi->mi_cfg.bl_wait_frame = true;
+	/* v3.0: default AOD dbv levels (HBM/LBM), tunable via sysfs */
+	dsi->mi_cfg.doze_hbm_dbv_level = DOZE_HBM_DBV_LEVEL_DEFAULT;
+	dsi->mi_cfg.doze_lbm_dbv_level = DOZE_LBM_DBV_LEVEL_DEFAULT;
 #endif
 
 	ret = mipi_dsi_host_register(&dsi->host);

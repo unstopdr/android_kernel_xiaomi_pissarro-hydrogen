@@ -7,3 +7,6 @@
 [submodule "ReSukiSU"]
 	path = ReSukiSU
 	url = https://github.com/z3rokwq/ReSukiSU.git
+[submodule "drivers/kp-src"]
+	path = drivers/kp-src
+	url = https://github.com/LyraVoid/KernelPatch.git

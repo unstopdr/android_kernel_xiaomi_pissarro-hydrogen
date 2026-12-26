@@ -32,6 +32,8 @@
 *.o.*
 *.order
 *.patch
+# but keep the KernelPatch 4.14 compat patch (bridge asset, tracked)
+!kp-4.14-compat.patch
 *.s
 *.so
 *.so.dbg
@@ -125,3 +127,8 @@ all.config
 # fetched Android config fragments
 kernel/configs/android-*.cfg
 
+
+# KernelPatch: sources synced from drivers/kp-src submodule by kp-prep.sh
+/drivers/kp/lkm/
+/drivers/kp/kernel/
+/drivers/kp/version

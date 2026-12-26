@@ -477,6 +477,11 @@ static int qla2x00_start_nvme_mq(srb_t *sp)
 	}
 
 	/* Set chip new ring index. */
+	if (!priv) {
+		/* nvme association has been torn down */
+		return rval;
+	}
+
 	WRT_REG_DWORD(req->req_q_in, req->ring_index);
 
 	/* Manage unprocessed RIO/ZIO commands in response queue. */

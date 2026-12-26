@@ -431,6 +431,8 @@ int vsp1_dl_list_add_chain(struct vsp1_dl_list *head,
 	/* Chained lists are only available in header mode. */
 	if (head->dlm->mode != VSP1_DL_MODE_HEADER)
 		return -EINVAL;
+	pool->vsp1 = vsp1;
+
 
 	head->has_chain = true;
 	list_add_tail(&dl->chain, &head->chain);

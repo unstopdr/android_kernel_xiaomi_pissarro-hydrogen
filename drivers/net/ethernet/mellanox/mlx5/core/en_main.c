@@ -1693,7 +1693,7 @@ static int mlx5e_set_sq_maxrate(struct net_device *dev,
 		if (err) {
 			netdev_err(dev, "Failed configuring rate %u: %d\n",
 				   rate, err);
-			return err;
+			goto err_rq_wq_destroy;
 		}
 	}
 
@@ -3037,7 +3037,7 @@ static int mlx5e_modify_channels_scatter_fcs(struct mlx5e_channels *chs, bool en
 	for (i = 0; i < chs->num; i++) {
 		err = mlx5e_modify_rq_scatter_fcs(&chs->c[i]->rq, enable);
 		if (err)
-			return err;
+			goto err_rq_wq_destroy;
 	}
 
 	return 0;

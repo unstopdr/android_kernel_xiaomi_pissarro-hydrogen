@@ -1755,3 +1755,9 @@ __init int register_trigger_hist_enable_disable_cmds(void)
 
 	return ret;
 }
+		if (!hist_field->operands[0])
+			goto free;
+		if (!event)
+			goto free;
+				kfree(hist_data->attrs->var_defs.name[n_vars]);
+				hist_data->attrs->var_defs.name[n_vars] = NULL;

@@ -888,7 +888,6 @@ static void smc_listen_work(struct work_struct *work)
 	smc_tx_init(new_smc);
 
 out_connected:
-	sk_refcnt_debug_inc(newsmcsk);
 	if (newsmcsk->sk_state == SMC_INIT)
 		newsmcsk->sk_state = SMC_ACTIVE;
 enqueue:

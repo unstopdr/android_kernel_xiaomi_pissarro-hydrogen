@@ -43,6 +43,12 @@
 #include "ged_log.h"
 #include "ged_base.h"
 #include "ged_global.h"
+#ifdef CONFIG_TRACE_POWER_GPU_FREQUENCY
+#include <trace/events/power_gpu_frequency.h>
+#endif
+#ifdef CONFIG_TRACE_POWER_GPU_WORK_PERIOD
+#include <trace/events/power_gpu_work_period.h>
+#endif
 
 #define MTK_DEFER_DVFS_WORK_MS          10000
 #define MTK_DVFS_SWITCH_INTERVAL_MS     50
@@ -375,6 +381,15 @@ bool ged_dvfs_cal_gpu_utilization(unsigned int *pui32Loading,
 			TS_us = TS_us >> 10;
 			TS_p_on_us = g_ns_gpu_on_ts >> 10;
 
+#ifdef CONFIG_TRACE_POWER_GPU_WORK_PERIOD
+			/* v3.2 backport: emit power:power_gpu_work_period with the
+			 * GPU busy time (ns) accumulated in this sampling window,
+			 * derived from the utilization percentage, mirroring the
+			 * author's tracepoint payload (gpu_id, work_period in ns). */
+			trace_power_gpu_work_period(0,
+				(u64)(*pui32Loading) * 1000000ULL / 100);
+#endif
+
 			/* for rainy days */
 			if (TS_p_on_us > TS_us)
 				TS_base_us = g_LoadingTS_us;
@@ -664,6 +679,13 @@ bool ged_dvfs_gpu_freq_commit(unsigned long ui32NewFreqID,
 			(long long)(mt_gpufreq_get_freq_by_idx(
 			mt_gpufreq_get_cur_ceiling_idx()) / 1000),
 			5566, 0, 0);
+
+#ifdef CONFIG_TRACE_POWER_GPU_FREQUENCY
+		/* v3.2 backport: emit power:power_gpu_frequency on every
+		 * committed frequency change, matching the author's
+		 * tracepoint payload (gpu_id, frequency in Hz). */
+		trace_power_gpu_frequency(0, mt_gpufreq_get_cur_freq());
+#endif
 	}
 
 	return bCommited;

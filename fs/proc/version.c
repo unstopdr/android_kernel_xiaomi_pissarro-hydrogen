@@ -6,12 +6,23 @@
 #include <linux/seq_file.h>
 #include <linux/utsname.h>
 
+/*
+ * Experiment B: append KernelPatch builtin diagnostics so an unprivileged
+ * shell can read them. Fresh unlabeled proc nodes (proc:s0) are denied to
+ * shell by MIUI sepolicy, but /proc/version carries a policy-allowed label.
+ * Weak no-op default: CONFIG_KERNELPATCH=n prints nothing.
+ */
+void __weak kp_builtin_diag_seq(struct seq_file *m)
+{
+}
+
 static int version_proc_show(struct seq_file *m, void *v)
 {
 	seq_printf(m, linux_proc_banner,
 		utsname()->sysname,
 		utsname()->release,
 		utsname()->version);
+	kp_builtin_diag_seq(m);
 	return 0;
 }
 

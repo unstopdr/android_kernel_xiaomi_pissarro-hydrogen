@@ -53,6 +53,8 @@ static u64 parse_audio_format_i_type(struct snd_usb_audio *chip,
 	default: {
 		struct uac_format_type_i_discrete_descriptor *fmt = _fmt;
 		if (format >= 64) {
+		if (format >= 64)
+			return 0; /* invalid format */
 			usb_audio_info(chip,
 				       "%u:%d: invalid format type %#x is detected, processed as PCM\n",
 				       fp->iface, fp->altsetting, format);

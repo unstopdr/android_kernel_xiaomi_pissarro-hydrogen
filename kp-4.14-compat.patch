@@ -1,0 +1,542 @@
+--- a/lkm/core/init.c
++++ b/lkm/core/init.c
+@@ -124,6 +124,7 @@
+ 	return 0;
+ }
+ 
++#ifdef MODULE
+ static void __exit kernelpatch_exit(void)
+ {
+ 	kp_sucompat_hook_exit();
+@@ -134,13 +135,20 @@
+ 	kp_bypass_kcfi_exit();
+ 	logki("KernelPatch LKM unloaded\n");
+ }
++#else
++/* Builtin builds: provide a no-op exit so kernelpatch_builtin.c can
++ * reference it. KP is never unloaded when built into vmlinux. */
++void __exit kernelpatch_exit(void) { }
++#endif
+ 
++#ifdef MODULE
+ #if NEED_OWN_STACKPROTECTOR
+ module_init(kernelpatch_init_early);
+ #else
+ module_init(kernelpatch_init);
+ #endif
+ module_exit(kernelpatch_exit);
++#endif
+ 
+ MODULE_LICENSE("GPL");
+ MODULE_AUTHOR("bmax121");
+--- a/lkm/infra/secpass.c
++++ b/lkm/infra/secpass.c
+@@ -23,6 +23,9 @@
+ /* Is @target inside the LKM's own module image (text/data/rodata)? */
+ static bool kp_target_in_module(unsigned long target)
+ {
++	/* Builtin builds have no module image; THIS_MODULE is NULL. */
++	if (!THIS_MODULE)
++		return false;
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
+ 	/* 6.4+ replaced core_layout/init_layout with a per-type mem[] array. */
+ 	enum mod_mem_type type;
+--- a/lkm/manager/manager.c
++++ b/lkm/manager/manager.c
+@@ -197,7 +197,8 @@
+ 	if (IS_ERR(fp))
+ 		return;
+ 	memset(&sc, 0, sizeof(sc));
+-	sc.ctx.actor = kp_dir_actor;
++	/* 4.14: struct dir_context::actor is a const member; cast away const. */
++	*(filldir_t *)&sc.ctx.actor = kp_dir_actor;
+ 	strscpy(sc.parent, dir, sizeof(sc.parent));
+ 	sc.depth = depth;
+ 	sc.use_tmp = use_tmp;
+--- a/kernel/patch/common/folkpatch_uts.c
++++ b/kernel/patch/common/folkpatch_uts.c
+@@ -30,69 +30,10 @@
+ 
+ static int folkpatch_uts_write(char *dst, const char *src, int len)
+ {
+-    uintptr_t pa_mask;
+-    uintptr_t start;
+-    uintptr_t end;
+-
+-    if (!dst || !src || len <= 0) return -EINVAL;
+-    pa_mask = (((uintptr_t)1 << (48 - page_shift)) - 1) << page_shift;
+-    start = (uintptr_t)dst;
+-    end = start + (uintptr_t)len;
+-    if (end < start) return -EFAULT;
+-
+-    while (start < end) {
+-        uintptr_t page_end = (start + page_size) & ~((uintptr_t)page_size - 1);
+-        uintptr_t chunk_end = end < page_end ? end : page_end;
+-        uintptr_t *entry = pgtable_entry_kernel(start);
+-        uintptr_t original_pte;
+-        uintptr_t writable_pte;
+-        uintptr_t *group;
+-        int chunk_len;
+-        int is_cont;
+-        int i;
+-
+-        if (!entry || chunk_end <= start) {
+-            logkfe("pgtable entry missing for %lx\n", start);
+-            return -EFAULT;
+-        }
+-        chunk_len = (int)(chunk_end - start);
+-        original_pte = *entry;
+-        is_cont = pte_valid_cont(original_pte);
+-
+-        if (is_cont) {
+-            /* Contiguous block: every entry in the group must carry the same
+-             * permission bits. Update the whole CONT_PTES group at once, then
+-             * restore it the same way after the write. */
+-            group = (uintptr_t *)((uintptr_t)entry & ~(sizeof(uintptr_t) * CONT_PTES - 1));
+-            writable_pte = (original_pte | PTE_DBM) & ~((uintptr_t)PTE_RDONLY);
+-            for (i = 0; i < CONT_PTES; ++i)
+-                group[i] = (group[i] & pa_mask) | (writable_pte & ~pa_mask);
+-            flush_tlb_kernel_range(start & CONT_PTE_MASK,
+-                                   (start & CONT_PTE_MASK) + CONT_PTES * page_size);
+-        } else {
+-            writable_pte = original_pte | PTE_DBM;
+-            writable_pte &= ~((uintptr_t)PTE_RDONLY);
+-            *entry = writable_pte;
+-            flush_tlb_kernel_page(start);
+-        }
+-
+-        memcpy((void *)start, src + (start - (uintptr_t)dst), chunk_len);
+-        dsb(ish);
+-
+-        if (is_cont) {
+-            for (i = 0; i < CONT_PTES; ++i)
+-                group[i] = (group[i] & pa_mask) | (original_pte & ~pa_mask);
+-            flush_tlb_kernel_range(start & CONT_PTE_MASK,
+-                                   (start & CONT_PTE_MASK) + CONT_PTES * page_size);
+-        } else {
+-            *entry = original_pte;
+-            flush_tlb_kernel_page(start);
+-        }
+-        start = chunk_end;
+-    }
+-
+-    __flush_dcache_area(dst, len);
+-    return 0;
++	/* builtin: init_uts_ns lives in writable .data; the shim forwards to
++	 * probe_kernel_write() instead of walking page tables by hand. */
++	extern int kp_uts_kernel_write(char *dst, const char *src, int len);
++	return kp_uts_kernel_write(dst, src, len);
+ }
+ 
+ static int folkpatch_uts_resolve(void)
+--- a/lkm/supercall/dispatch.c
++++ b/lkm/supercall/dispatch.c
+@@ -6,6 +6,8 @@
+  */
+ #include "dispatch.h"
+ #include "su.h"
++#include "kstorage.h"
++#include "sucompat.h"
+ 
+ #include <linux/errno.h>
+ #include <scdefs.h>
+@@ -13,6 +15,16 @@
+ #include "../include/kp_lkm.h"
+ #include "../kpm/kpm.h"
+ 
++/* builtin kernel-version spoofing (drivers/kp/kp_uts_shim.c) */
++extern long kp_uts_set(const char __user *u_release, const char __user *u_version);
++extern long kp_uts_reset(void);
++
++/* su compat: safe mode (drivers/kp/lkm/supercall/sucompat.c) */
++extern int kp_android_is_safe_mode;
++
++/* kpimg capability bridge (drivers/kp/kp_kpimg_shim.c) */
++extern long kp_kpimg_supercall(long cmd, long a1, long a2, long a3, long a4);
++
+ /*
+  * LKM feature-control stub: the control-feature supercall is a
+  * forward-looking API.  The LKM does not yet have runtime-togglable
+@@ -82,7 +94,46 @@
+ 		return kp_kpm_list_sc((char __user *)a1, (int)a2);
+ 	case SUPERCALL_KPM_INFO:
+ 		return kp_kpm_info_sc((const char __user *)a1, (char __user *)a2, (int)a3);
+-		case SUPERCALL_CONTROL_FEATURE:
++	case SUPERCALL_UTS_SET:
++		return kp_uts_set((const char __user *)a1, (const char __user *)a2);
++	case SUPERCALL_UTS_RESET:
++		return kp_uts_reset();
++
++	case SUPERCALL_SU_GET_ALLOW_SCTX: {
++		const char *sctx = kp_su_get_allow_sctx();
++		int len = strlen(sctx);
++		if ((int)a2 <= len)
++			return -ENOBUFS;
++		if (copy_to_user((void __user *)a1, sctx, len + 1))
++			return -EFAULT;
++		return len + 1;
++	}
++	case SUPERCALL_SU_SET_ALLOW_SCTX: {
++		char buf[SUPERCALL_SCONTEXT_LEN];
++		long len = strncpy_from_user(buf, (const char __user *)a1, sizeof(buf));
++		if (len < 0)
++			return len;
++		if (len >= SUPERCALL_SCONTEXT_LEN && buf[SUPERCALL_SCONTEXT_LEN - 1])
++			return -E2BIG;
++		return kp_su_set_allow_sctx(buf);
++	}
++	case SUPERCALL_SU_GET_SAFEMODE:
++		return kp_android_is_safe_mode;
++
++	case SUPERCALL_KSTORAGE_ALLOC_GROUP:
++		return kp_kstorage_alloc_group();
++	case SUPERCALL_KSTORAGE_WRITE:
++		return kp_kstorage_write((int)a1, (long)a2, (void *)a3,
++				      (int)((long)a4 >> 32), (long)a4 << 32 >> 32, true);
++	case SUPERCALL_KSTORAGE_READ:
++		return kp_kstorage_read((int)a1, (long)a2, (void *)a3,
++				     (int)((long)a4 >> 32), (long)a4 << 32 >> 32, true);
++	case SUPERCALL_KSTORAGE_LIST_IDS:
++		return kp_kstorage_list_ids((int)a1, (long *)a2, (int)a3, true);
++	case SUPERCALL_KSTORAGE_REMOVE:
++		return kp_kstorage_remove((int)a1, (long)a2);
++
++	case SUPERCALL_CONTROL_FEATURE:
+ 		return kp_control_feature_sc((const char __user *)a1, (int)a2);
+ 
+ 	default:
+--- a/lkm/supercall/sucompat.c
++++ b/lkm/supercall/sucompat.c
+@@ -21,6 +21,12 @@
+ 
+ #include "../include/kp_lkm.h"
+ 
++/* Android safe mode flag (set by the manager or detected at boot). */
++int kp_android_is_safe_mode;
++
++/* Default SELinux context for the SU allowlist (settable via supercall). */
++static char all_allow_sctx[SUPERCALL_SCONTEXT_LEN] = ALL_ALLOW_SCONTEXT_MAGISK;
++
+ #define KP_SU_GROUP 0 /* KSTORAGE_SU_LIST_GROUP */
+ #define KP_EXCLUDE_GROUP 1 /* KSTORAGE_EXCLUDE_LIST_GROUP */
+ 
+@@ -359,6 +365,19 @@
+ 	return loaded_count;
+ }
+ 
++const char *kp_su_get_allow_sctx(void)
++{
++	return all_allow_sctx;
++}
++
++int kp_su_set_allow_sctx(const char *sctx)
++{
++	if (!sctx || !sctx[0])
++		return -EINVAL;
++	strscpy(all_allow_sctx, sctx, SUPERCALL_SCONTEXT_LEN);
++	return 0;
++}
++
+ /* Auto-load the APatch config at module init (only meaningful on jailbroken
+  * devices where /data/adb/ap exists at insmod time):
+  *   - /data/adb/ap/su_path        -> su binary path
+--- a/lkm/supercall/sucompat.h
++++ b/lkm/supercall/sucompat.h
+@@ -37,6 +37,10 @@
+ const char *kp_su_get_path(void);
+ int kp_su_reset_path(const char *path);
+ 
++/* Get/set the default SELinux context for the SU allowlist. */
++const char *kp_su_get_allow_sctx(void);
++int kp_su_set_allow_sctx(const char *sctx);
++
+ /* Auto-load APatch config (/data/adb/ap/su_path + package_config) at module
+  * init. Returns number of allow entries loaded, or negative error. */
+ int kp_su_load_config(void);
+--- a/lkm/core/init.c
++++ b/lkm/core/init.c
+@@ -78,7 +78,10 @@
+ 	rc = kp_accctl_init();
+ 	if (rc)
+ 		return rc;
+ 
+ 	rc = kp_sucompat_init();
+ 	if (rc)
+ 		return rc;
++	/* Builtin kpimg capability bridge (drivers/kp/kp_kpimg_shim.c). */
++	extern int kp_kpimg_cap_init(void);
++	kp_kpimg_cap_init();
+--- a/lkm/supercall/dispatch.c
++++ b/lkm/supercall/dispatch.c
+@@ -87,5 +87,4 @@
+ 	default:
+-		logkd("unsupported supercall cmd 0x%lx\n", cmd);
+-		return -ENOSYS;
++		return kp_kpimg_supercall(cmd, a1, a2, a3, a4);
+ 	}
+ }
+--- a/kernel/base/hook.c
++++ b/kernel/base/hook.c
+@@ -342,7 +342,7 @@
+     (hook_chain_t *)chain_va; \
+ })
+ 
+-uint64_t __attribute__((section(".transit0.text"))) __attribute__((__noinline__)) _transit0()
++uint64_t __attribute__((section(".transit0.text"))) __attribute__((__noinline__)) _transit0(void)
+ {
+     hook_chain_t *hook_chain = current_inline_hook_chain();
+     if (!hook_chain) return 0;
+--- a/lkm/hook/hook_runtime.c
++++ b/lkm/hook/hook_runtime.c
+@@ -264,4 +264,4 @@
+ void flush_icache_all(void)
+ {
+ 	kp_hook_flush_all();
+-}
+\ No newline at end of file
++}
+--- a/lkm/infra/secpass.c
++++ b/lkm/infra/secpass.c
+@@ -192,4 +192,4 @@
+ 		__backup_cfi_slowpath = NULL;
+ 	}
+ 	logki("CFI bypass unhooked\n");
+-}
+\ No newline at end of file
++}
+--- a/lkm/infra/sha256.c
++++ b/lkm/infra/sha256.c
+@@ -153,4 +153,4 @@
+         hash[i + 24] = (ctx->state[6] >> (24 - i * 8)) & 0x000000ff;
+         hash[i + 28] = (ctx->state[7] >> (24 - i * 8)) & 0x000000ff;
+     }
+-}
+\ No newline at end of file
++}
+--- a/lkm/kpm/module.c	2027-01-01 22:52:50.108648559 +0800
++++ b/lkm/kpm/module.c	2027-01-01 22:52:50.131252059 +0800
+@@ -887,9 +887,9 @@
+ 	}
+ 
+ 	/* Disable BTI on the KPM pages: the module is bare-metal compiled
+-		 * without bti c landing pads, and every BLR from KPM code to the
+-		 * LKM / kernel faults on GKI BTI-enabled kernels. */
+-		kp_clear_bti_gp((unsigned long)mod->start, mod->size);
++	 * without bti c landing pads, and every BLR from KPM code to the
++	 * LKM / kernel faults on GKI BTI-enabled kernels. */
++	kp_clear_bti_gp((unsigned long)mod->start, mod->size);
+ 	kp_flush_kpm_icache(mod->start, mod->size);
+ 	logkfe("KPM [%s] icache flushed\n", info->info.name);
+ 
+@@ -987,7 +987,7 @@
+ 	struct file *filp = filp_open(path, O_RDONLY, 0);
+ 	if (unlikely(!filp || IS_ERR(filp))) {
+ 		logkfe("open module: %s error\n", path);
+-		rc = PTR_ERR(filp);
++		rc = IS_ERR(filp) ? PTR_ERR(filp) : -ENOENT;
+ 		set_kpm_load_result(reserved, rc, "open module file failed");
+ 		goto out;
+ 	}
+--- a/lkm/infra/patch_memory.c
++++ b/lkm/infra/patch_memory.c
+@@ -104,11 +104,22 @@
+ 		return __pud_to_phys(*pud) + (addr & ~PUD_MASK);
+ #endif
+ 	pmd = pmd_offset(pud, addr);
++	if (pmd_none(*pmd))
++		return 0;
+ #if defined(pmd_leaf)
+ 	if (pmd_leaf(*pmd))
+ 		return __pmd_to_phys(*pmd) + (addr & ~PMD_MASK);
+ #endif
+-	if (pmd_none(*pmd) || pmd_bad(*pmd))
++	/* 4.14 arm64 has no pmd_leaf(); the kernel image (rodata included,
++	 * until mark_rodata_ro() in kernel_init splits it to pages, which runs
++	 * AFTER device_initcalls) is mapped with 2MB section descriptors at the
++	 * pmd level. pmd_bad() only tests PMD_TABLE_BIT, so a section descriptor
++	 * evaluates "bad" and the walk returned -ENOENT for every sys_call_table
++	 * patch. Match section descriptors explicitly. */
++	if ((pmd_val(*pmd) & PMD_TYPE_MASK) == PMD_TYPE_SECT)
++		return (pmd_val(*pmd) & PHYS_MASK & PMD_MASK) +
++		       (addr & ~PMD_MASK);
++	if (pmd_bad(*pmd))
+ 		return 0;
+ 	pte = pte_offset_kernel(pmd, addr);
+ 	if (!pte || !pte_present(*pte))
+@@ -123,7 +134,7 @@
+ {
+ 	unsigned long phy = kp_phys_from_virt((unsigned long)dst);
+ 	if (!phy) {
+-		logke("no phys for data patch dst 0x%lx\n", (unsigned long)dst);
++		logke("no phys for data patch dst %px\n", dst);
+ 		return -ENOENT;
+ 	}
+ 	unsigned long phy_off = phy & ~PAGE_MASK;
+--- a/lkm/infra/syscall_table.h
++++ b/lkm/infra/syscall_table.h
+@@ -12,7 +12,15 @@
+ #include <linux/ptrace.h>
+ #include <linux/types.h>
+ 
+-typedef long (*kp_syscall_fn_t)(const struct pt_regs *regs);
++/* 4.14 arm64 sys_call_table holds direct-argument sys_xxx(arg0, ...)
++ * functions: el0_svc does `ldr x16, [x27, x26, lsl #3]; blr x16` with the
++ * user's x0..x7 live in registers, NOT an __arm64_sys_xxx(struct pt_regs *)
++ * wrapper (5.10+ GKI). Every entry installed here must therefore take the
++ * direct syscall arguments, or x0 (e.g. a user pointer) will be interpreted
++ * as a struct pt_regs * and fault in kernel mode.
++ */
++typedef long (*kp_syscall_fn_t)(long arg0, long arg1, long arg2, long arg3,
++				long arg4, long arg5, long arg6, long arg7);
+ 
+ /* Resolve sys_call_table. Returns 0 on success. */
+ int kp_syscall_table_init(void);
+--- a/lkm/supercall/supercall.c
++++ b/lkm/supercall/supercall.c
+@@ -27,7 +27,12 @@
+ 
+ static kp_syscall_fn_t kp_orig_truncate;
+ 
+-static long kp_supercall_handler(const struct pt_regs *regs)
++/* 4.14 arm64 syscall ABI: sys_call_table[45] is called with direct register
++ * arguments (x0..x7), not a struct pt_regs *.  User ABI is
++ * truncate(key, ver_xx_cmd, a1, a2, a3, a4) -> arg0..arg5.
++ */
++static long kp_supercall_handler(long arg0, long arg1, long arg2, long arg3,
++				 long arg4, long arg5, long arg6, long arg7)
+ {
+ 	uid_t uid = from_kuid(current_user_ns(), current_uid());
+ 
+@@ -38,22 +43,37 @@
+ 		logkd("supercall: uid %u not authorized (manager?%d allow?%d)\n", uid,
+ 		      kp_is_manager_uid(uid), kp_is_su_allow_uid(uid));
+ 		if (kp_orig_truncate)
+-			return kp_orig_truncate(regs);
++			return kp_orig_truncate(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+ 		return -ENOSYS;
+ 	}
+ 
+-	long ver_xx_cmd = regs->regs[1];
++	long ver_xx_cmd = arg1;
++	/* A genuine supercall encodes (kpver << 32) | (xx << 16) | cmd in arg1
++	 * (upstream layout comment in kp-src/kernel/patch/common/supercall.c).
++	 * A plain truncate() passes its file length here; its bits [63:32] are 0
++	 * for any realistic file size. Official kpimg is immune to such collisions
++	 * only because its superkey auth rejects plain truncate callers before
++	 * dispatch, but this LKM's allowlist grants root, so without the version
++	 * check every root-process truncate whose length & 0xFFFF landed in the
++	 * cmd range executed as a supercall with garbage register arguments and
++	 * panicked early boot. */
++	if (((unsigned long)ver_xx_cmd >> 32) != (unsigned long)kpver)
++		return kp_orig_truncate ?
++			       kp_orig_truncate(arg0, arg1, arg2, arg3, arg4,
++						arg5, arg6, arg7) :
++			       -ENOSYS;
+ 	long cmd = ver_xx_cmd & 0xFFFF;
+ 	if (cmd < SUPERCALL_HELLO || cmd > SUPERCALL_MAX) {
+ 		logkd("bad supercall cmd 0x%lx\n", cmd);
+-		return kp_orig_truncate ? kp_orig_truncate(regs) : -EINVAL;
++		return kp_orig_truncate ? kp_orig_truncate(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)
++					: -EINVAL;
+ 	}
+ 
+ 	if (!manager && !kp_supercall_allowed_for_su(cmd))
+ 		return -EPERM;
+-	if (!manager && cmd == SUPERCALL_SU_PROFILE && (uid_t)regs->regs[2] != uid)
++	if (!manager && cmd == SUPERCALL_SU_PROFILE && (uid_t)arg2 != uid)
+ 		return -EPERM;
+-	return kp_handle_supercall(cmd, regs->regs[2], regs->regs[3], regs->regs[4], regs->regs[5]);
++	return kp_handle_supercall(cmd, arg2, arg3, arg4, arg5);
+ }
+ 
+ int kp_supercall_install(void)
+--- a/lkm/supercall/sucompat_hook.c
++++ b/lkm/supercall/sucompat_hook.c
+@@ -37,10 +37,10 @@
+ 
+ /* Parse the -Z <sctx> option from a SUPERCMD argv: "truncate <key> -Z <sctx>".
+  * Returns a static buffer (KP's profile.scontext) or NULL if absent. */
+-static const char *kp_get_supercmd_sctx(const struct pt_regs *regs)
++static const char *kp_get_supercmd_sctx(long arg0, long arg1)
+ {
+ 	static char sctx[SUPERCALL_SCONTEXT_LEN];
+-	char __user **uargv = (char __user **)regs->regs[1];
++	char __user **uargv = (char __user **)arg1;
+ 	int i;
+ 
+ 	if (!uargv)
+@@ -82,11 +82,13 @@
+  * should get with no args. Overwrites the caller's user-space filename buffer
+  * and argv in place.
+  * @sctx: SELinux context to switch to. */
+-static long kp_redirect_to_sh(const struct pt_regs *regs, const char *what, uid_t uid,
++static long kp_redirect_to_sh(long arg0, long arg1, long arg2, long arg3,
++			      long arg4, long arg5, long arg6, long arg7,
++			      const char *what, uid_t uid,
+ 			      bool su_exec, bool manager_exec, const char *sctx)
+ {
+-	char __user *ufilename = (char __user *)regs->regs[0];
+-	char __user **uargv = (char __user **)regs->regs[1];
++	char __user *ufilename = (char __user *)arg0;
++	char __user **uargv = (char __user **)arg1;
+ 	const char *target = KP_SH_PATH;
+ 	struct file *fp;
+ 	bool use_apd = false;
+@@ -151,11 +153,11 @@
+ 		}
+ 	}
+ 
+-	return kp_orig_execve(regs);
++	return kp_orig_execve(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+ 
+ passthrough:
+ 	if (kp_orig_execve)
+-		return kp_orig_execve(regs);
++		return kp_orig_execve(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+ 	return -ENOSYS;
+ }
+ 
+@@ -236,10 +238,11 @@
+ 	return ALL_ALLOW_SCONTEXT_MAGISK;
+ }
+ 
+-static long kp_execve_handler(const struct pt_regs *regs)
++static long kp_execve_handler(long arg0, long arg1, long arg2, long arg3,
++			      long arg4, long arg5, long arg6, long arg7)
+ {
+ 	uid_t uid = from_kuid(current_user_ns(), current_uid());
+-	char __user *ufilename = (char __user *)regs->regs[0];
++	char __user *ufilename = (char __user *)arg0;
+ 	char filename[SU_PATH_MAX_LEN];
+ 	long flen;
+ 	bool su_ok, mgr_ok;
+@@ -277,7 +280,8 @@
+ 	if (!is_su_bin && (strcmp(filename, "su") == 0 || strcmp(filename, "kp") == 0))
+ 		is_su_bin = true;
+ 	if (is_su_bin)
+-		return kp_redirect_to_sh(regs, filename, uid, true, mgr_ok,
++		return kp_redirect_to_sh(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7,
++					 filename, uid, true, mgr_ok,
+ 					 kp_default_sctx(uid));
+ 
+ 	/* SUPERCMD (/system/bin/truncate): the manager builds its root shell as
+@@ -286,15 +290,16 @@
+ 	 * this the exec falls through to the real truncate ("Needs -s") and apd
+ 	 * install fails every boot. */
+ 	if ((su_ok || mgr_ok) && strcmp(filename, SUPERCMD) == 0) {
+-		const char *sctx = kp_get_supercmd_sctx(regs);
++		const char *sctx = kp_get_supercmd_sctx(arg0, arg1);
+ 		if (!sctx)
+ 			sctx = kp_default_sctx(uid);
+-		return kp_redirect_to_sh(regs, filename, uid, false, mgr_ok, sctx);
++		return kp_redirect_to_sh(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7,
++					 filename, uid, false, mgr_ok, sctx);
+ 	}
+ 
+ passthrough:
+ 	if (kp_orig_execve)
+-		return kp_orig_execve(regs);
++		return kp_orig_execve(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+ 	return -ENOSYS;
+ }
+ 

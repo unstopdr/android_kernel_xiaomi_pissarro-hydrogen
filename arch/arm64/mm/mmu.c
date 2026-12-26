@@ -962,3 +962,8 @@ int pmd_free_pte_page(pmd_t *pmd, unsigned long addr)
 {
 	return pmd_none(*pmd);
 }
+
+/* KernelPatch LKM: set_fixmap_offset() inlines to __set_fixmap(); an
+ * out-of-tree module needs it exported to poke read-only data
+ * (sys_call_table) through the FIX_TEXT_POKE0 alias. */
+EXPORT_SYMBOL_GPL(__set_fixmap);

@@ -101,6 +101,8 @@ static int stx104_read_raw(struct iio_dev *indio_dev,
 			return IIO_VAL_INT;
 		}
 
+		mutex_lock(&priv->lock);
+
 		/* select ADC channel */
 		outb(chan->channel | (chan->channel << 4), priv->base + 2);
 
@@ -111,6 +113,8 @@ static int stx104_read_raw(struct iio_dev *indio_dev,
 		*val = inw(priv->base);
 		return IIO_VAL_INT;
 	case IIO_CHAN_INFO_OFFSET:
+
+		mutex_unlock(&priv->lock);
 		/* get ADC bipolar/unipolar configuration */
 		adc_config = inb(priv->base + 11);
 		adbu = !(adc_config & BIT(2));

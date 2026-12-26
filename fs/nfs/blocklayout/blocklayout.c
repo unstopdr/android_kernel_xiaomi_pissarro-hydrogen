@@ -604,6 +604,8 @@ out_put_deviceid:
 	nfs4_put_deviceid_node(be->be_device);
 out_free_be:
 	kfree(be);
+
+	nfs4_put_deviceid_node(node);
 	return error;
 }
 

@@ -725,6 +725,7 @@ static int bnxt_qplib_alloc_dpi_tbl(struct bnxt_qplib_res     *res,
 		dev_err(&res->pdev->dev,
 			"QPLIB: DPI tbl allocation failed for size = %d",
 			bytes);
+	dpit->dbr_bar_reg_iomem = NULL;
 		return -ENOMEM;
 	}
 

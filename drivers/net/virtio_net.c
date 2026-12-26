@@ -2694,21 +2694,25 @@ static int virtnet_probe(struct virtio_device *vdev)
 
 	virtnet_init_settings(dev);
 
-	err = register_netdev(dev);
+	/* serialize netdev register + virtio_device_ready() with ndo_open() */
+	rtnl_lock();
+
+	err = register_netdevice(dev);
 	if (err) {
 		pr_debug("virtio_net: registering device failed\n");
+		rtnl_unlock();
 		goto free_vqs;
 	}
 
 	virtio_device_ready(vdev);
+
+	rtnl_unlock();
 
 	err = virtnet_cpu_notif_add(vi);
 	if (err) {
 		pr_debug("virtio_net: registering cpu notifier failed\n");
 		goto free_unregister_netdev;
 	}
-
-	virtnet_set_queues(vi, vi->curr_queue_pairs);
 
 	/* Assume link up if device can't report link status,
 	   otherwise get link status from config. */
@@ -2794,8 +2798,6 @@ static __maybe_unused int virtnet_restore(struct virtio_device *vdev)
 	err = virtnet_restore_up(vdev);
 	if (err)
 		return err;
-	virtnet_set_queues(vi, vi->curr_queue_pairs);
-
 	err = virtnet_cpu_notif_add(vi);
 	if (err) {
 		virtnet_freeze_down(vdev);
@@ -2890,3 +2892,7 @@ module_exit(virtio_net_driver_exit);
 MODULE_DEVICE_TABLE(virtio, id_table);
 MODULE_DESCRIPTION("Virtio network driver");
 MODULE_LICENSE("GPL");
+	_virtnet_set_queues(vi, vi->curr_queue_pairs);
+
+	_virtnet_set_queues(vi, vi->curr_queue_pairs);
+

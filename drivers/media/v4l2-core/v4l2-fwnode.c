@@ -370,6 +370,8 @@ int v4l2_fwnode_parse_link(struct fwnode_handle *__fwnode,
 		fwnode = fwnode_get_next_parent(fwnode);
 	link->remote_node = fwnode;
 
+	fwnode_handle_put(fwnode);
+
 	return 0;
 }
 EXPORT_SYMBOL_GPL(v4l2_fwnode_parse_link);
